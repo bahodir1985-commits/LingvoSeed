@@ -1,0 +1,1909 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LinguaCycle — Minimalist SRS Trainer (RU / DE / EN)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --accent: #111827;
+      --accent-ring: rgba(17, 24, 39, 0.14);
+    }
+
+    body {
+      background-color: #F8F9FB;
+      color: #111827;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .card-in {
+      animation: cardIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .answer-box:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px var(--accent-ring);
+      background-color: #FFFFFF;
+    }
+
+    /* Full-viewport non-interactive canvas for flower celebrations */
+    #flower-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 60;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <canvas id="flower-canvas" aria-hidden="true"></canvas>
+
+  <!-- Minimal Single-Row Top Bar -->
+  <header class="sticky top-0 z-30 bg-[#F8F9FB]/90 backdrop-blur-md border-b border-[#E5E7EB]">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Wordmark -->
+      <button type="button" onclick="switchView('practice')" class="flex items-center gap-2.5 text-left shrink-0">
+        <span class="w-8 h-8 rounded-xl bg-[#111827] text-white flex items-center justify-center font-semibold text-sm">L</span>
+        <span class="font-semibold text-[15px] tracking-tight text-[#111827]">LinguaCycle</span>
+      </button>
+
+      <!-- Centered Practice / Library Toggle -->
+      <nav aria-label="Views" class="inline-flex items-center p-1 rounded-full bg-[#EEF0F4] border border-[#E5E7EB]">
+        <button id="tab-practice" type="button" onclick="switchView('practice')" class="px-4 py-1.5 rounded-full text-xs sm:text-[13px] font-medium bg-white text-[#111827] shadow-xs transition-all">
+          Practice
+        </button>
+        <button id="tab-library" type="button" onclick="switchView('library')" class="px-4 py-1.5 rounded-full text-xs sm:text-[13px] font-medium text-[#6B7280] hover:text-[#111827] transition-all">
+          Library
+        </button>
+      </nav>
+
+      <!-- Compact Actions -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="flower-toggle-btn" type="button" onclick="toggleFlowers()" aria-pressed="true" title="Toggle flower celebration" class="h-9 px-2.5 rounded-xl bg-white border border-[#E5E7EB] text-xs sm:text-[13px] font-medium text-[#111827] hover:bg-[#F3F4F6] inline-flex items-center gap-1.5 transition-colors">
+          <span aria-hidden="true">🌸</span>
+          <span id="flower-toggle-label" class="hidden md:inline">Flowers: On</span>
+        </button>
+        <button type="button" onclick="openModal('add-modal')" class="h-9 px-3 rounded-xl bg-white border border-[#E5E7EB] text-xs sm:text-[13px] font-medium text-[#111827] hover:bg-[#F3F4F6] inline-flex items-center gap-1.5 transition-colors">
+          <span class="text-base leading-none">+</span>
+          <span class="hidden sm:inline">Add</span>
+        </button>
+        <button type="button" onclick="openModal('ai-modal')" class="h-9 px-3.5 rounded-xl bg-[#111827] text-white text-xs sm:text-[13px] font-medium hover:bg-[#1F2937] inline-flex items-center gap-1.5 transition-colors">
+          <span>AI Generate</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 w-full px-4 sm:px-6 py-8 sm:py-10">
+
+    <!-- Practice View (max-w-2xl) -->
+    <section id="view-practice" class="max-w-2xl mx-auto">
+
+      <!-- Time Travel Banner -->
+      <div id="sim-banner" class="hidden mb-4 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-3 text-xs text-amber-900">
+        <div class="flex items-center gap-2 font-medium">
+          <span class="w-2 h-2 rounded-full bg-amber-600"></span>
+          <span>Simulated clock:</span>
+          <strong id="sim-offset-text" class="font-mono">+0d</strong>
+          <span id="sim-date-text" class="font-mono text-amber-700"></span>
+        </div>
+        <button type="button" onclick="resetTimeTravel()" class="font-mono font-semibold underline hover:text-amber-950">Reset</button>
+      </div>
+
+      <!-- Language Filter Pills + Queue Mode -->
+      <div class="flex flex-wrap items-center justify-between gap-2.5 mb-4">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <button data-filter="all" type="button" onclick="setLanguageFilter('all')" class="filter-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-all">
+            <span>All Mixed</span>
+            <span id="count-all" class="font-mono text-[10px] px-1.5 py-0.5 rounded-full">0</span>
+          </button>
+          <button data-filter="ru" type="button" onclick="setLanguageFilter('ru')" class="filter-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-all">
+            <span class="w-2 h-2 rounded-full bg-[#E11D48]"></span>
+            <span>RU</span>
+            <span id="count-ru" class="font-mono text-[10px] px-1.5 py-0.5 rounded-full">0</span>
+          </button>
+          <button data-filter="de" type="button" onclick="setLanguageFilter('de')" class="filter-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-all">
+            <span class="w-2 h-2 rounded-full bg-[#D97706]"></span>
+            <span>DE</span>
+            <span id="count-de" class="font-mono text-[10px] px-1.5 py-0.5 rounded-full">0</span>
+          </button>
+          <button data-filter="en" type="button" onclick="setLanguageFilter('en')" class="filter-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-all">
+            <span class="w-2 h-2 rounded-full bg-[#4F46E5]"></span>
+            <span>EN</span>
+            <span id="count-en" class="font-mono text-[10px] px-1.5 py-0.5 rounded-full">0</span>
+          </button>
+        </div>
+
+        <button type="button" onclick="togglePracticeMode()" class="px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-[#E5E7EB] text-[#6B7280] hover:text-[#111827] transition-colors">
+          Queue: <strong id="queue-mode-label" class="text-[#111827]">Due now</strong>
+        </button>
+        <button id="stage-filter-badge" type="button" onclick="setStageFilter(null)" class="hidden px-3 py-1.5 rounded-full text-xs font-medium bg-slate-900 text-white hover:bg-slate-800 transition-colors inline-flex items-center gap-1.5" title="Clear stage filter">
+          <span id="stage-filter-badge-text">Stage: 1d</span>
+          <span aria-hidden="true" class="text-white/70">×</span>
+        </button>
+      </div>
+
+      <!-- Translation Direction Pills (DE -> EN, DE -> RU, etc.) -->
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar mb-4">
+        <span class="font-mono text-[10px] uppercase tracking-wider text-[#6B7280] mr-1 shrink-0">Pairs</span>
+        <button data-dir="all" type="button" onclick="setDirectionFilter('all')" class="dir-pill px-2.5 py-1 rounded-lg font-mono text-[11px] font-medium border transition-all shrink-0">All</button>
+        <button data-dir="de-en" type="button" onclick="setDirectionFilter('de-en')" class="dir-pill px-2.5 py-1 rounded-lg font-mono text-[11px] font-medium border transition-all shrink-0">DE → EN</button>
+        <button data-dir="de-ru" type="button" onclick="setDirectionFilter('de-ru')" class="dir-pill px-2.5 py-1 rounded-lg font-mono text-[11px] font-medium border transition-all shrink-0">DE → RU</button>
+        <button data-dir="en-de" type="button" onclick="setDirectionFilter('en-de')" class="dir-pill px-2.5 py-1 rounded-lg font-mono text-[11px] font-medium border transition-all shrink-0">EN → DE</button>
+        <button data-dir="ru-de" type="button" onclick="setDirectionFilter('ru-de')" class="dir-pill px-2.5 py-1 rounded-lg font-mono text-[11px] font-medium border transition-all shrink-0">RU → DE</button>
+        <button data-dir="en-ru" type="button" onclick="setDirectionFilter('en-ru')" class="dir-pill px-2.5 py-1 rounded-lg font-mono text-[11px] font-medium border transition-all shrink-0">EN → RU</button>
+        <button data-dir="ru-en" type="button" onclick="setDirectionFilter('ru-en')" class="dir-pill px-2.5 py-1 rounded-lg font-mono text-[11px] font-medium border transition-all shrink-0">RU → EN</button>
+      </div>
+
+      <!-- Horizontal SRS Stepper -->
+      <div id="srs-stepper" class="mb-5 px-4 py-3 rounded-2xl bg-white border border-[#E5E7EB] flex items-center justify-between gap-1 overflow-x-auto no-scrollbar"></div>
+
+      <!-- Practice Card Container -->
+      <div id="practice-stage" class="mb-5"></div>
+
+      <!-- Footer Stats -->
+      <footer class="mt-8 pt-5 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+        <div class="flex flex-wrap items-center gap-5">
+          <span>Reviewed today: <strong id="stat-reviewed" class="font-mono text-slate-900">0</strong></span>
+          <span>Streak: <strong id="stat-streak" class="font-mono text-slate-900">0</strong></span>
+          <span>Due now: <strong id="stat-due" class="font-mono text-slate-900">0</strong></span>
+          <span>Visitors: <strong id="stat-visitors" class="font-mono text-slate-900">—</strong></span>
+        </div>
+        <span class="font-mono text-[11px]">Enter: Check / Next · Shift+Enter: Newline</span>
+      </footer>
+      <div id="status-overview" class="mt-8"></div>
+    </section>
+
+    <section id="view-library" class="hidden max-w-4xl mx-auto card-in">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-5">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-[#111827]">Library & Schedule</h1>
+          <p class="text-xs sm:text-sm text-[#6B7280] mt-0.5">Manage sentences, inspect SRS intervals, and simulate future review days.</p>
+        </div>
+
+        <!-- Time Travel Simulator -->
+        <div class="inline-flex items-center gap-1 bg-white border border-[#E5E7EB] rounded-xl p-1">
+          <span class="font-mono text-[11px] text-[#6B7280] px-2">Time Travel</span>
+          <button type="button" onclick="advanceDays(1)" class="px-2.5 py-1 rounded-lg font-mono text-xs font-medium bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#111827]">+1d</button>
+          <button type="button" onclick="advanceDays(7)" class="px-2.5 py-1 rounded-lg font-mono text-xs font-medium bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#111827]">+7d</button>
+          <button type="button" onclick="advanceDays(14)" class="px-2.5 py-1 rounded-lg font-mono text-xs font-medium bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#111827]">+14d</button>
+          <button type="button" onclick="resetTimeTravel()" class="px-2.5 py-1 rounded-lg font-mono text-xs font-medium text-[#6B7280] hover:text-[#111827]">Reset</button>
+        </div>
+      </div>
+
+      <!-- Library Filters -->
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button data-lib-lang="all" type="button" onclick="setLibraryLang('all')" class="lib-lang-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-[#111827] text-white">All</button>
+          <button data-lib-lang="ru" type="button" onclick="setLibraryLang('ru')" class="lib-lang-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-[#E5E7EB] text-[#6B7280]">RU</button>
+          <button data-lib-lang="de" type="button" onclick="setLibraryLang('de')" class="lib-lang-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-[#E5E7EB] text-[#6B7280]">DE</button>
+          <button data-lib-lang="en" type="button" onclick="setLibraryLang('en')" class="lib-lang-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-[#E5E7EB] text-[#6B7280]">EN</button>
+          <select id="lib-dir" onchange="renderLibrary()" class="bg-white border border-[#E5E7EB] rounded-lg px-2.5 py-1.5 text-xs font-mono font-medium text-[#111827]">
+            <option value="all">All pairs</option>
+            <option value="de-en">DE → EN</option>
+            <option value="de-ru">DE → RU</option>
+            <option value="en-de">EN → DE</option>
+            <option value="ru-de">RU → DE</option>
+            <option value="en-ru">EN → RU</option>
+            <option value="ru-en">RU → EN</option>
+          </select>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="lib-status" onchange="renderLibrary()" class="bg-white border border-[#E5E7EB] rounded-lg px-3 py-1.5 text-xs font-medium text-[#111827]">
+            <option value="all">All statuses</option>
+            <option value="due">Due now</option>
+            <option value="scheduled">Scheduled</option>
+            <option value="mastered">Mastered (stage 5)</option>
+          </select>
+          <button type="button" onclick="exportLibraryJson()" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-[#E5E7EB] text-[#111827] hover:bg-[#F3F4F6]">Export JSON</button>
+          <button type="button" onclick="triggerImportJson()" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-[#E5E7EB] text-[#111827] hover:bg-[#F3F4F6]">Import JSON</button>
+          <input id="import-json-input" type="file" accept="application/json,.json" class="hidden" onchange="handleImportJson(event)" />
+        </div>
+      </div>
+
+      <!-- Table -->
+      <div class="bg-white border border-[#E5E7EB] rounded-2xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-[#E5E7EB] bg-[#F8F9FB] font-mono text-[10px] uppercase tracking-wider text-[#6B7280]">
+                <th class="py-3 px-4">Lang</th>
+                <th class="py-3 px-4">Sentence</th>
+                <th class="py-3 px-4">SRS Stage</th>
+                <th class="py-3 px-4">Next Due</th>
+                <th class="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="library-tbody" class="divide-y divide-[#F3F4F6] text-sm"></tbody>
+          </table>
+        </div>
+        <div id="library-more" class="hidden"></div>
+        <div id="library-empty" class="hidden py-12 text-center text-sm text-[#6B7280]">No sentences match this filter.</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Add Card Modal -->
+  <div id="add-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/35 backdrop-blur-xs">
+    <div class="w-full max-w-md bg-white border border-[#E5E7EB] rounded-2xl shadow-xl p-6 card-in">
+      <div class="flex items-center justify-between mb-1">
+        <h3 class="text-lg font-semibold text-[#111827]">Add Custom Sentence</h3>
+        <button type="button" onclick="closeModal('add-modal')" class="p-1.5 rounded-lg text-[#6B7280] hover:bg-[#F3F4F6]">✕</button>
+      </div>
+      <p class="text-xs text-[#6B7280] mb-4">Starts at New (Stage 0) and advances 1d → 7d → 14d → 30d → Mastered.</p>
+
+      <form onsubmit="handleAddCard(event)" class="space-y-3.5">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="add-from-lang" class="block text-xs font-medium text-[#374151] mb-1">Source Language</label>
+            <select id="add-from-lang" class="w-full bg-[#F8F9FB] border border-[#E5E7EB] rounded-xl px-3 py-2 text-sm">
+              <option value="EN">English (EN)</option>
+              <option value="RU">Russian (RU)</option>
+              <option value="DE">German (DE)</option>
+            </select>
+          </div>
+          <div>
+            <label for="add-target-lang" class="block text-xs font-medium text-[#374151] mb-1">Target Language</label>
+            <select id="add-target-lang" class="w-full bg-[#F8F9FB] border border-[#E5E7EB] rounded-xl px-3 py-2 text-sm">
+              <option value="ru">Russian (RU)</option>
+              <option value="de">German (DE)</option>
+              <option value="en">English (EN)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="add-prompt" class="block text-xs font-medium text-[#374151] mb-1">Prompt / Source Sentence</label>
+          <input id="add-prompt" type="text" required placeholder="e.g., Could we meet tomorrow morning?" class="w-full bg-[#F8F9FB] border border-[#E5E7EB] rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label for="add-target" class="block text-xs font-medium text-[#374151] mb-1">Expected Answer</label>
+          <input id="add-target" type="text" required placeholder="e.g., Könnten wir uns morgen früh treffen?" class="w-full bg-[#F8F9FB] border border-[#E5E7EB] rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label for="add-hint" class="block text-xs font-medium text-[#374151] mb-1">Hint / Phonetics (optional)</label>
+          <input id="add-hint" type="text" placeholder="Grammar note or transliteration" class="w-full bg-[#F8F9FB] border border-[#E5E7EB] rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('add-modal')" class="px-4 py-2 rounded-xl text-xs font-medium text-[#6B7280] hover:bg-[#F3F4F6]">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#111827] text-white hover:bg-[#1F2937]">Save Card</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- AI Generate Modal -->
+  <div id="ai-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/35 backdrop-blur-xs">
+    <div class="w-full max-w-md bg-white border border-[#E5E7EB] rounded-2xl shadow-xl p-6 card-in">
+      <div class="flex items-center justify-between mb-1">
+        <h3 class="text-lg font-semibold text-[#111827]">AI Generate Sentences</h3>
+        <button type="button" onclick="closeModal('ai-modal')" class="p-1.5 rounded-lg text-[#6B7280] hover:bg-[#F3F4F6]">✕</button>
+      </div>
+      <p class="text-xs text-[#6B7280] mb-4">Uses Gemini API (gemini-3-flash-preview) with automatic offline B1/B2 fallback for RU, DE, and EN.</p>
+
+      <div class="space-y-3.5">
+        <div>
+          <label for="ai-api-key" class="block text-xs font-medium text-[#374151] mb-1">Gemini API Key (optional, stored locally)</label>
+          <input id="ai-api-key" type="password" placeholder="Leave blank to use offline B1/B2 pool" class="w-full bg-[#F8F9FB] border border-[#E5E7EB] rounded-xl px-3 py-2 text-sm font-mono" />
+        </div>
+        <div>
+          <label for="ai-lang" class="block text-xs font-medium text-[#374151] mb-1">Target Language or Pair</label>
+          <select id="ai-lang" class="w-full bg-[#F8F9FB] border border-[#E5E7EB] rounded-xl px-3 py-2 text-sm">
+            <option value="all">Mixed (RU / DE / EN)</option>
+            <option value="de-en">German → English (DE → EN)</option>
+            <option value="de-ru">German → Russian (DE → RU)</option>
+            <option value="en-de">English → German (EN → DE)</option>
+            <option value="ru-de">Russian → German (RU → DE)</option>
+            <option value="en-ru">English → Russian (EN → RU)</option>
+            <option value="ru-en">Russian → English (RU → EN)</option>
+            <option value="ru">Russian (RU)</option>
+            <option value="de">German (DE)</option>
+            <option value="en">English (EN)</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div class="col-span-2">
+            <label for="ai-topic" class="block text-xs font-medium text-[#374151] mb-1">Topic</label>
+            <input id="ai-topic" type="text" value="travel, daily life & work" class="w-full bg-[#F8F9FB] border border-[#E5E7EB] rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label for="ai-count" class="block text-xs font-medium text-[#374151] mb-1">Count</label>
+            <select id="ai-count" class="w-full bg-[#F8F9FB] border border-[#E5E7EB] rounded-xl px-2.5 py-2 text-sm">
+              <option value="3" selected>3 cards</option>
+              <option value="6">6 cards</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-5 flex justify-end gap-2">
+        <button type="button" onclick="closeModal('ai-modal')" class="px-4 py-2 rounded-xl text-xs font-medium text-[#6B7280] hover:bg-[#F3F4F6]">Cancel</button>
+        <button id="ai-generate-btn" type="button" onclick="generateAiCards()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#111827] text-white hover:bg-[#1F2937]">Generate</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#111827] text-white text-xs font-medium shadow-lg">
+    <span id="toast-text"></span>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'linguacycle_pairs_v1';
+    const LEGACY_STORAGE_KEYS = ['linguacycle_minimal_v1', 'linguacycle_state_v1'];
+    const FLOWER_PREF_KEY = 'linguacycle_flowers_enabled_v1';
+    const GEMINI_KEY_STORAGE = 'linguacycle_gemini_key_v1';
+    const SRS_INTERVALS = [1, 7, 14, 30, 30];
+    const STAGE_LABELS = ['New', '1d', '7d', '14d', '30d', 'Mastered'];
+    const VALID_DIRS = ['de-en', 'de-ru', 'en-de', 'ru-de', 'en-ru', 'ru-en'];
+
+    const ACCENTS = {
+      ru: { hex: '#E11D48', ring: 'rgba(225,29,72,0.16)', bg: '#FFF1F2', text: '#BE123C', border: '#FECDD3', name: 'Russian' },
+      de: { hex: '#D97706', ring: 'rgba(217,119,6,0.16)', bg: '#FFFBEB', text: '#B45309', border: '#FDE68A', name: 'German' },
+      en: { hex: '#4F46E5', ring: 'rgba(79,70,229,0.16)', bg: '#EEF2FF', text: '#4338CA', border: '#C7D2FE', name: 'English' }
+    };
+
+    const PAIR_SENTENCES = [
+      { id: 'pair-1', en: 'Could we postpone the meeting until tomorrow?', de: 'Könnten wir das Treffen auf morgen verschieben?', ru: 'Не могли бы мы перенести встречу на завтра?', hint: 'DE: verschieben · RU: перенести' },
+      { id: 'pair-2', en: 'I have finally gotten used to the weather.', de: 'Ich habe mich endlich an das Wetter gewöhnt.', ru: 'Я наконец привык к погоде.', hint: 'DE: sich gewöhnen an · RU: привык к' },
+      { id: 'pair-3', en: 'Despite the rain, we went for a walk.', de: 'Trotz des Regens sind wir spazieren gegangen.', ru: 'Несмотря на дождь, мы пошли гулять.', hint: 'DE: trotz + Gen. · RU: несмотря на' },
+      { id: 'pair-4', en: 'It depends on how much time we have.', de: 'Es hängt davon ab, wie viel Zeit wir haben.', ru: 'Это зависит от того, сколько у нас времени.', hint: 'DE: abhängen von · RU: зависит от' },
+      { id: 'pair-5', en: 'I would like to book a table for two.', de: 'Ich möchte einen Tisch für zwei reservieren.', ru: 'Я бы хотел забронировать столик на двоих.', hint: 'DE: reservieren · RU: забронировать' },
+      { id: 'pair-6', en: 'We agreed on a fair price.', de: 'Wir haben uns auf einen fairen Preis geeinigt.', ru: 'Мы договорились о справедливой цене.', hint: 'DE: sich einigen auf · RU: договорились о' }
+    ];
+
+    /* Imported B1/B2 library: 250 trilingual entries, six translation directions each. */
+    const SENTENCE_BANK = [
+      // Opinions & Arguments — B2
+      ['opinions','B2','I think that social media has more disadvantages than advantages.','Ich denke, dass soziale Medien mehr Nachteile als Vorteile haben.','Я думаю, что у социальных сетей больше недостатков, чем преимуществ.'],
+      ['opinions','B2','In my opinion, the government should invest more in public transport.','Meiner Meinung nach sollte die Regierung mehr in den öffentlichen Verkehr investieren.','По моему мнению, правительству следует больше инвестировать в общественный транспорт.'],
+      ['opinions','B2','Although I understand your point, I still disagree with your conclusion.','Obwohl ich Ihren Standpunkt verstehe, stimme ich Ihrer Schlussfolgerung trotzdem nicht zu.','Хотя я понимаю вашу точку зрения, я всё равно не согласен с вашим выводом.'],
+      ['opinions','B2','On the one hand it is convenient, on the other hand it is expensive.','Einerseits ist es praktisch, andererseits ist es teuer.','С одной стороны, это удобно, с другой стороны, это дорого.'],
+      ['opinions','B2','I am convinced that education is the key to success.','Ich bin davon überzeugt, dass Bildung der Schlüssel zum Erfolg ist.','Я убеждён, что образование — ключ к успеху.'],
+      ['opinions','B2','It seems to me that people are working too much nowadays.','Es scheint mir, dass die Menschen heutzutage zu viel arbeiten.','Мне кажется, что люди сегодня слишком много работают.'],
+      ['opinions','B2','Therefore, we should take action before it is too late.','Deshalb sollten wir handeln, bevor es zu spät ist.','Поэтому нам следует действовать, пока не стало слишком поздно.'],
+      ['opinions','B2','I cannot deny that there is some truth in what you say.','Ich kann nicht leugnen, dass an dem, was Sie sagen, etwas Wahres dran ist.','Я не могу отрицать, что в ваших словах есть доля правды.'],
+      ['opinions','B2','Nevertheless, we have to consider the consequences carefully.','Trotzdem müssen wir die Konsequenzen sorgfältig abwägen.','Тем не менее мы должны тщательно взвесить последствия.'],
+      ['opinions','B2','As far as I know, this problem has not been solved yet.','Soweit ich weiß, wurde dieses Problem noch nicht gelöst.','Насколько я знаю, эта проблема ещё не решена.'],
+
+      // Work & Career — B2
+      ['work','B2','I would like to apply for the position advertised on your website.','Ich möchte mich für die Stelle bewerben, die auf Ihrer Webseite ausgeschrieben ist.','Я хотел бы подать заявку на должность, указанную на вашем сайте.'],
+      ['work','B2','The meeting has been postponed until next Tuesday because of the deadline.','Die Besprechung wurde wegen des Abgabetermins auf nächsten Dienstag verschoben.','Встреча была перенесена на следующий вторник из-за срока сдачи.'],
+      ['work','B2','If I had more experience, I would definitely take on more responsibility.','Wenn ich mehr Erfahrung hätte, würde ich auf jeden Fall mehr Verantwortung übernehmen.','Если бы у меня было больше опыта, я бы определённо взял на себя больше ответственности.'],
+      ['work','B2','The report must be finished by the end of this week.','Der Bericht muss bis Ende dieser Woche fertig sein.','Отчёт должен быть готов к концу этой недели.'],
+      ['work','B2','My colleague, who has been working here for ten years, is being promoted.','Mein Kollege, der seit zehn Jahren hier arbeitet, wird befördert.','Моего коллегу, который работает здесь десять лет, повышают в должности.'],
+      ['work','B2','Working from home has become more common since the pandemic.','Das Arbeiten von zu Hause ist seit der Pandemie üblicher geworden.','Работа из дома стала более распространённой после пандемии.'],
+      ['work','B2','I have been asked to present the project at the conference.','Ich wurde gebeten, das Projekt auf der Konferenz vorzustellen.','Меня попросили представить проект на конференции.'],
+      ['work','B2','You should have informed us earlier about this change.','Sie hätten uns früher über diese Änderung informieren sollen.','Вам следовало раньше сообщить нам об этом изменении.'],
+      ['work','B2','Despite the criticism, she decided to continue with her plan.','Trotz der Kritik entschied sie sich, mit ihrem Plan fortzufahren.','Несмотря на критику, она решила продолжить свой план.'],
+      ['work','B2','By the time we arrived, the meeting had already ended.','Als wir ankamen, war die Besprechung bereits beendet.','К тому времени как мы пришли, встреча уже закончилась.'],
+
+      // Travel & Culture — B1
+      ['travel','B1','If you visit Berlin, you should definitely see the Brandenburg Gate.','Wenn Sie Berlin besuchen, sollten Sie unbedingt das Brandenburger Tor sehen.','Если вы посетите Берлин, вам обязательно стоит увидеть Бранденбургские ворота.'],
+      ['travel','B1','The flight was delayed because of the storm, so we missed our connection.','Der Flug wurde wegen des Sturms verschoben, sodass wir unseren Anschluss verpasst haben.','Рейс задержали из-за шторма, поэтому мы пропустили пересадку.'],
+      ['travel','B1','I have never tasted food that tasted so good as in that restaurant.','Ich habe noch nie Essen gegessen, das so gut geschmeckt hat wie in jenem Restaurant.','Я никогда не пробовал еду, которая была бы такой же вкусной, как в том ресторане.'],
+      ['travel','B1','While we were walking through the old town, we discovered a lovely cafe.','Während wir durch die Altstadt gingen, entdeckten wir ein hübsches Café.','Пока мы гуляли по старому городу, мы наткнулись на милое кафе.'],
+      ['travel','B1','The museum, which was built in the eighteenth century, is now being renovated.','Das Museum, das im achtzehnten Jahrhundert gebaut wurde, wird jetzt renoviert.','Музей, построенный в восемнадцатом веке, сейчас реставрируют.'],
+      ['travel','B1','Travelling allows you to get to know other cultures and ways of life.','Reisen ermöglicht es Ihnen, andere Kulturen und Lebensweisen kennenzulernen.','Путешествия позволяют познакомиться с другими культурами и образом жизни.'],
+      ['travel','B1','I would rather stay at a small hotel than at a big resort.','Ich würde lieber in einem kleinen Hotel als in einer großen Anlage übernachten.','Я бы предпочёл остановиться в маленьком отеле, а не в большом курорте.'],
+      ['travel','B1','Have you ever been to a country where people speak several languages?','Waren Sie schon einmal in einem Land, in dem die Menschen mehrere Sprachen sprechen?','Вы когда-нибудь были в стране, где люди говорят на нескольких языках?'],
+      ['travel','B1','It is said that this castle was once the home of a famous king.','Es wird gesagt, dass diese Burg einst das Zuhause eines berühmten Königs war.','Говорят, что этот замок когда-то был домом известного короля.'],
+      ['travel','B1','The local people were very friendly and helped us find our way.','Die Einheimischen waren sehr freundlich und halfen uns, den Weg zu finden.','Местные жители были очень дружелюбны и помогли нам найти дорогу.'],
+
+      // Technology & Media — B2
+      ['technology','B2','People are becoming increasingly dependent on their smartphones.','Die Menschen werden zunehmend von ihren Smartphones abhängig.','Люди становятся всё более зависимыми от своих смартфонов.'],
+      ['technology','B2','The new software, which was developed by a small team, has already been downloaded millions of times.','Die neue Software, die von einem kleinen Team entwickelt wurde, wurde bereits millionenfach heruntergeladen.','Новое программное обеспечение, разработанное небольшой командой, уже скачали миллионы раз.'],
+      ['technology','B2','If the data had been backed up, we would not have lost everything.','Wenn die Daten gesichert worden wären, hätten wir nicht alles verloren.','Если бы данные были сохранены, мы бы не потеряли всё.'],
+      ['technology','B2','Social media can be used both to spread information and to spread misinformation.','Soziale Medien können sowohl zur Verbreitung von Informationen als auch zur Verbreitung von Falschinformationen genutzt werden.','Социальные сети можно использовать как для распространения информации, так и для распространения дезинформации.'],
+      ['technology','B2','The invention of the internet has changed the way we communicate.','Die Erfindung des Internets hat die Art und Weise verändert, wie wir kommunizieren.','Изобретение интернета изменило то, как мы общаемся.'],
+      ['technology','B2','Many people are concerned that their private data might be misused.','Viele Menschen befürchten, dass ihre privaten Daten missbraucht werden könnten.','Многие люди опасаются, что их личные данные могут быть использованы неправомерно.'],
+      ['technology','B2','By the time the update was released, the bug had already been fixed.','Als das Update veröffentlicht wurde, war der Fehler bereits behoben.','К моменту выхода обновления ошибка уже была исправлена.'],
+      ['technology','B2','It is important to protect your accounts with strong passwords.','Es ist wichtig, Ihre Konten mit starken Passwörtern zu schützen.','Важно защищать свои аккаунты надёжными паролями.'],
+      ['technology','B2','The article, which I read yesterday, claims that artificial intelligence will replace many jobs.','Der Artikel, den ich gestern gelesen habe, behauptet, dass künstliche Intelligenz viele Arbeitsplätze ersetzen wird.','Статья, которую я прочитал вчера, утверждает, что искусственный интеллект заменит многие рабочие места.'],
+      ['technology','B2','I have been trying to reduce my screen time for several weeks.','Ich versuche seit mehreren Wochen, meine Bildschirmzeit zu reduzieren.','Я уже несколько недель пытаюсь сократить время перед экраном.'],
+
+      // Environment & Society — B2
+      ['environment','B2','Climate change is one of the biggest challenges of our time.','Der Klimawandel ist eine der größten Herausforderungen unserer Zeit.','Изменение климата — одна из главных проблем нашего времени.'],
+      ['environment','B2','Unless we reduce our emissions, the situation will get worse.','Wenn wir unsere Emissionen nicht reduzieren, wird sich die Lage verschlechtern.','Если мы не сократим выбросы, ситуация ухудшится.'],
+      ['environment','B2','More and more people are choosing to buy organic products.','Immer mehr Menschen entscheiden sich für den Kauf von Bio-Produkten.','Всё больше людей выбирают покупку органических продуктов.'],
+      ['environment','B2','The city has invested heavily in renewable energy over the past few years.','Die Stadt hat in den letzten Jahren stark in erneuerbare Energien investiert.','За последние несколько лет город много инвестировал в возобновляемую энергию.'],
+      ['environment','B2','It is crucial that we act now rather than later.','Es ist entscheidend, dass wir jetzt handeln und nicht später.','Крайне важно, чтобы мы действовали сейчас, а не потом.'],
+      ['environment','B2','Although recycling helps, it is not enough to solve the problem.','Obwohl Recycling hilft, reicht es nicht aus, um das Problem zu lösen.','Хотя переработка помогает, её недостаточно для решения проблемы.'],
+      ['environment','B2','The government has been criticised for not doing enough to protect the environment.','Die Regierung wurde dafür kritisiert, nicht genug für den Umweltschutz zu tun.','Правительство критиковали за недостаточные меры по защите окружающей среды.'],
+      ['environment','B2','We should be aware that our actions affect future generations.','Wir sollten uns bewusst sein, dass unser Handeln künftige Generationen betrifft.','Мы должны осознавать, что наши действия влияют на будущие поколения.'],
+      ['environment','B2','Many species are endangered because their habitats are being destroyed.','Viele Arten sind bedroht, weil ihre Lebensräume zerstört werden.','Многие виды находятся под угрозой, потому что их среды обитания уничтожаются.'],
+      ['environment','B2','I would rather use public transport than drive my own car.','Ich würde lieber öffentliche Verkehrsmittel benutzen, als mein eigenes Auto zu fahren.','Я бы предпочёл пользоваться общественным транспортом, а не водить свою машину.'],
+
+      // Health & Lifestyle — B1
+      ['health','B1','If you want to stay healthy, you should exercise regularly.','Wenn Sie gesund bleiben wollen, sollten Sie sich regelmäßig bewegen.','Если вы хотите оставаться здоровым, вам следует регулярно заниматься спортом.'],
+      ['health','B1','He has been suffering from back pain since he started working at the office.','Er leidet, seit er im Büro arbeitet, unter Rückenschmerzen.','Он страдает от болей в спине с тех пор, как начал работать в офисе.'],
+      ['health','B1','Getting enough sleep is just as important as eating well.','Ausreichend Schlaf ist genauso wichtig wie eine gute Ernährung.','Достаточный сон так же важен, как и правильное питание.'],
+      ['health','B1','I used to smoke, but I quit two years ago.','Ich habe früher geraucht, aber vor zwei Jahren aufgehört.','Раньше я курил, но два года назад бросил.'],
+      ['health','B1','The doctor advised me to change my diet and to get more rest.','Der Arzt riet mir, meine Ernährung umzustellen und mich mehr auszuruhen.','Врач посоветовал мне изменить диету и больше отдыхать.'],
+      ['health','B1','Many people do not realise how much stress affects their health.','Viele Menschen erkennen nicht, wie sehr Stress ihre Gesundheit beeinflusst.','Многие люди не осознают, насколько стресс влияет на их здоровье.'],
+      ['health','B1','By the time I finished the marathon, I was completely exhausted.','Als ich den Marathon beendet hatte, war ich völlig erschöpft.','К тому времени как я закончил марафон, я был совершенно измотан.'],
+      ['health','B1','It is recommended that you drink at least two litres of water a day.','Es wird empfohlen, mindestens zwei Liter Wasser pro Tag zu trinken.','Рекомендуется выпивать не менее двух литров воды в день.'],
+      ['health','B1','She has been trying to lose weight for months, but without success.','Sie versucht seit Monaten, Gewicht zu verlieren, jedoch ohne Erfolg.','Она уже несколько месяцев пытается похудеть, но безуспешно.'],
+      ['health','B1','Rather than taking medicine, I prefer to treat minor illnesses with home remedies.','Statt Medikamente zu nehmen, behandle ich leichte Krankheiten lieber mit Hausmitteln.','Вместо того чтобы принимать лекарства, я предпочитаю лечить лёгкие болезни народными средствами.'],
+
+      // Relationships & Emotions — B1
+      ['relationships','B1','We have known each other since we were children.','Wir kennen uns, seit wir Kinder sind.','Мы знаем друг друга с детства.'],
+      ['relationships','B1','Although they had argued, they decided to forgive each other.','Obwohl sie sich gestritten hatten, beschlossen sie, sich zu vergeben.','Хотя они поссорились, они решили простить друг друга.'],
+      ['relationships','B1','I would be grateful if you could give me some advice.','Ich wäre Ihnen dankbar, wenn Sie mir einen Rat geben könnten.','Я был бы благодарен, если бы вы дали мне совет.'],
+      ['relationships','B1','The more you trust someone, the more they can hurt you.','Je mehr man jemandem vertraut, desto mehr kann er einen verletzen.','Чем больше доверяешь человеку, тем больше он может тебя ранить.'],
+      ['relationships','B1','She was so moved by his words that she started to cry.','Sie war so von seinen Worten bewegt, dass sie zu weinen begann.','Она была так тронута его словами, что начала плакать.'],
+      ['relationships','B1','I have been looking forward to seeing you again for a long time.','Ich freue mich schon seit langem darauf, Sie wiederzusehen.','Я уже давно жду встречи с вами.'],
+      ['relationships','B1','It is not always easy to forgive people who have hurt you.','Es ist nicht immer leicht, Menschen zu vergeben, die einen verletzt haben.','Не всегда легко прощать людей, которые тебя обидели.'],
+      ['relationships','B1','They have been living together for five years and are still very happy.','Sie leben seit fünf Jahren zusammen und sind immer noch sehr glücklich.','Они живут вместе уже пять лет и всё ещё очень счастливы.'],
+      ['relationships','B1','If you had told me the truth earlier, I would not have been so upset.','Wenn Sie mir früher die Wahrheit gesagt hätten, wäre ich nicht so verärgert gewesen.','Если бы вы раньше сказали мне правду, я бы так не расстроился.'],
+      ['relationships','B1','Despite their differences, they managed to work together successfully.','Trotz ihrer Unterschiede gelang es ihnen, erfolgreich zusammenzuarbeiten.','Несмотря на различия, им удалось успешно работать вместе.'],
+
+      // Education & Learning — B2
+      ['education','B2','The more languages you speak, the more opportunities you have.','Je mehr Sprachen Sie sprechen, desto mehr Möglichkeiten haben Sie.','Чем больше языков вы знаете, тем больше у вас возможностей.'],
+      ['education','B2','If I had studied harder, I would have passed the exam.','Wenn ich fleißiger gelernt hätte, hätte ich die Prüfung bestanden.','Если бы я учился усерднее, я бы сдал экзамен.'],
+      ['education','B2','The teacher explained the grammar rule twice, but I still did not understand it.','Der Lehrer erklärte die Grammatikregel zweimal, aber ich verstand sie immer noch nicht.','Учитель объяснил правило грамматики дважды, но я всё равно его не понял.'],
+      ['education','B2','It is essential to practise every day if you want to make progress.','Es ist wichtig, jeden Tag zu üben, wenn Sie Fortschritte machen wollen.','Важно практиковаться каждый день, если вы хотите добиться прогресса.'],
+      ['education','B2','Having finished the course, she applied for a job abroad.','Nachdem sie den Kurs abgeschlossen hatte, bewarb sie sich um eine Stelle im Ausland.','Закончив курс, она подала заявку на работу за границей.'],
+      ['education','B2','I have been taking online classes since the beginning of the year.','Ich nehme seit Anfang des Jahres an Online-Kursen teil.','Я посещаю онлайн-занятия с начала года.'],
+      ['education','B2','The book, which was written by a famous professor, is worth reading.','Das Buch, das von einem berühmten Professor geschrieben wurde, ist lesenswert.','Книга, написанная известным профессором, стоит прочтения.'],
+      ['education','B2','It is said that the best way to learn is by making mistakes.','Es heißt, dass die beste Art zu lernen darin besteht, Fehler zu machen.','Говорят, что лучший способ учиться — это совершать ошибки.'],
+      ['education','B2','The students were asked to hand in their assignments by Friday.','Die Studenten wurden gebeten, ihre Aufgaben bis Freitag abzugeben.','Студентов попросили сдать задания до пятницы.'],
+      ['education','B2','Although the topic was difficult, the lecture was extremely interesting.','Obwohl das Thema schwierig war, war der Vortrag äußerst interessant.','Хотя тема была сложной, лекция была чрезвычайно интересной.'],
+
+      // Money & Consumption — B2
+      ['money','B2','People tend to spend more money than they actually earn.','Die Menschen neigen dazu, mehr Geld auszugeben, als sie tatsächlich verdienen.','Люди склонны тратить больше денег, чем фактически зарабатывают.'],
+      ['money','B2','If you saved a little every month, you would have enough for a holiday.','Wenn Sie jeden Monat ein wenig sparen würden, hätten Sie genug für einen Urlaub.','Если бы вы откладывали немного каждый месяц, у вас было бы достаточно на отпуск.'],
+      ['money','B2','The company was forced to close because of the economic crisis.','Das Unternehmen musste wegen der Wirtschaftskrise schließen.','Компанию вынудили закрыться из-за экономического кризиса.'],
+      ['money','B2','More and more people are buying products online rather than in shops.','Immer mehr Menschen kaufen Produkte lieber online als in Geschäften.','Всё больше людей покупают товары онлайн, а не в магазинах.'],
+      ['money','B2','The price of the house has risen significantly over the last decade.','Der Preis des Hauses ist im letzten Jahrzehnt deutlich gestiegen.','Цена дома значительно выросла за последнее десятилетие.'],
+      ['money','B2','It is important to compare prices before making a purchase.','Es ist wichtig, die Preise zu vergleichen, bevor man einen Kauf tätigt.','Важно сравнивать цены перед покупкой.'],
+      ['money','B2','I would rather save my money than spend it on something unnecessary.','Ich würde mein Geld lieber sparen, als es für etwas Unnötiges auszugeben.','Я бы предпочёл откладывать деньги, чем тратить их на что-то ненужное.'],
+      ['money','B2','The shop, which used to be very popular, has been closed for months.','Das Geschäft, das früher sehr beliebt war, ist seit Monaten geschlossen.','Магазин, который раньше был очень популярен, закрыт уже несколько месяцев.'],
+      ['money','B2','Having saved enough money, they decided to travel around the world.','Nachdem sie genug Geld gespart hatten, beschlossen sie, um die Welt zu reisen.','Накопив достаточно денег, они решили объехать весь мир.'],
+      ['money','B2','Although the offer looked attractive, we decided not to accept it.','Obwohl das Angebot attraktiv aussah, beschlossen wir, es nicht anzunehmen.','Хотя предложение выглядело заманчиво, мы решили его не принимать.'],
+
+      // Housing & City Life — B1
+      ['housing','B1','The apartment is located in a quiet area near the park.','Die Wohnung befindet sich in einer ruhigen Gegend in der Nähe des Parks.','Квартира расположена в тихом районе рядом с парком.'],
+      ['housing','B1','The rent has increased every year since we moved in.','Die Miete ist jedes Jahr gestiegen, seit wir eingezogen sind.','Арендная плата растёт каждый год с тех пор, как мы въехали.'],
+      ['housing','B1','It is difficult to find affordable housing in the city centre.','Es ist schwierig, bezahlbaren Wohnraum im Stadtzentrum zu finden.','Трудно найти доступное жильё в центре города.'],
+      ['housing','B1','The building, which was constructed in the 1950s, is being renovated.','Das Gebäude, das in den 1950er-Jahren errichtet wurde, wird renoviert.','Здание, построенное в 1950-х годах, сейчас реставрируют.'],
+      ['housing','B1','If the neighbours had been quieter, we would have stayed longer.','Wenn die Nachbarn leiser gewesen wären, wären wir länger geblieben.','Если бы соседи были тише, мы бы остались дольше.'],
+      ['housing','B1','While we were looking for a flat, we saw several nice places.','Während wir eine Wohnung suchten, sahen wir mehrere schöne Wohnungen.','Пока мы искали квартиру, мы увидели несколько хороших вариантов.'],
+      ['housing','B1','The city has changed a lot since I moved here ten years ago.','Die Stadt hat sich sehr verändert, seit ich vor zehn Jahren hierher gezogen bin.','Город сильно изменился с тех пор, как я переехал сюда десять лет назад.'],
+      ['housing','B1','Despite the high prices, many people still want to live in the city.','Trotz der hohen Preise wollen viele Menschen immer noch in der Stadt leben.','Несмотря на высокие цены, многие по-прежнему хотят жить в городе.'],
+      ['housing','B1','The house is not as big as we expected, but it is very comfortable.','Das Haus ist nicht so groß, wie wir erwartet hatten, aber es ist sehr gemütlich.','Дом не такой большой, как мы ожидали, но очень уютный.'],
+      ['housing','B1','Having lived in the countryside for years, she found the city too noisy.','Da sie jahrelang auf dem Land gelebt hatte, fand sie die Stadt zu laut.','Прожив много лет в деревне, она сочла город слишком шумным.'],
+
+      // News & Current Events — B2
+      ['news','B2','The accident, which happened last night, is still being investigated.','Der Unfall, der sich gestern Abend ereignet hat, wird noch untersucht.','Авария, произошедшая прошлой ночью, всё ещё расследуется.'],
+      ['news','B2','The government has announced new measures to support small businesses.','Die Regierung hat neue Maßnahmen zur Unterstützung kleiner Unternehmen angekündigt.','Правительство объявило о новых мерах поддержки малого бизнеса.'],
+      ['news','B2','It is reported that thousands of people have been affected by the flood.','Es wird berichtet, dass Tausende von Menschen von der Flut betroffen sind.','Сообщается, что тысячи людей пострадали от наводнения.'],
+      ['news','B2','A new law, which will come into force next year, has been passed.','Ein neues Gesetz, das nächstes Jahr in Kraft treten wird, wurde verabschiedet.','Был принят новый закон, который вступит в силу в следующем году.'],
+      ['news','B2','It is unclear whether the negotiations will be successful.','Es ist unklar, ob die Verhandlungen erfolgreich sein werden.','Неясно, будут ли переговоры успешными.'],
+      ['news','B2','According to the latest report, the economy is slowly recovering.','Laut dem neuesten Bericht erholt sich die Wirtschaft langsam.','Согласно последнему отчёту, экономика медленно восстанавливается.'],
+      ['news','B2','The scientists have been trying to find a solution for years.','Die Wissenschaftler versuchen seit Jahren, eine Lösung zu finden.','Учёные уже несколько лет пытаются найти решение.'],
+      ['news','B2','The residents were evacuated because the storm was approaching quickly.','Die Bewohner wurden evakuiert, weil der Sturm sich schnell näherte.','Жителей эвакуировали, потому что шторм быстро приближался.'],
+      ['news','B2','It is believed that the findings could have a major impact on medicine.','Es wird angenommen, dass die Ergebnisse einen großen Einfluss auf die Medizin haben könnten.','Полагают, что эти открытия могут серьёзно повлиять на медицину.'],
+      ['news','B2','Despite the bad weather, the rescue team continued its work.','Trotz des schlechten Wetters setzte das Rettungsteam seine Arbeit fort.','Несмотря на плохую погоду, спасательная команда продолжила работу.'],
+
+      // Hypothetical & Conditional — B2
+      ['hypothetical','B2','If I had more free time, I would learn another foreign language.','Wenn ich mehr Freizeit hätte, würde ich eine weitere Fremdsprache lernen.','Если бы у меня было больше свободного времени, я бы выучил ещё один иностранный язык.'],
+      ['hypothetical','B2','Had we known about the traffic jam, we would have left earlier.','Hätten wir vom Stau gewusst, wären wir früher losgefahren.','Если бы мы знали о пробке, мы бы выехали раньше.'],
+      ['hypothetical','B2','I wish I had taken your advice before making that decision.','Ich wünschte, ich hätte Ihren Rat befolgt, bevor ich diese Entscheidung getroffen habe.','Хотел бы я последовать вашему совету, прежде чем принять это решение.'],
+      ['hypothetical','B2','What would you do if you won a million euros?','Was würden Sie tun, wenn Sie eine Million Euro gewinnen würden?','Что бы вы сделали, если бы выиграли миллион евро?'],
+      ['hypothetical','B2','If it were not for your help, I would not have finished in time.','Wenn es Ihre Hilfe nicht gäbe, hätte ich nicht rechtzeitig fertiggestellt.','Если бы не ваша помощь, я бы не закончил вовремя.'],
+      ['hypothetical','B2','He acts as if he knew everything about the topic.','Er verhält sich so, als ob er alles über das Thema wüsste.','Он ведёт себя так, как будто знает всё об этой теме.'],
+      ['hypothetical','B2','Should the situation change, we will inform you immediately.','Sollte sich die Situation ändern, werden wir Sie sofort informieren.','Если ситуация изменится, мы немедленно вас уведомим.'],
+      ['hypothetical','B2','Without your support, we could not have completed the project.','Ohne Ihre Unterstützung hätten wir das Projekt nicht abschließen können.','Без вашей поддержки мы не смогли бы завершить проект.'],
+      ['hypothetical','B2','I would have called you, but my phone was out of battery.','Ich hätte Sie angerufen, aber mein Handy hatte keinen Akku mehr.','Я бы вам позвонил, но у телефона разрядился аккумулятор.'],
+      ['hypothetical','B2','It might have been better if we had stayed at home.','Es wäre vielleicht besser gewesen, wenn wir zu Hause geblieben wären.','Возможно, было бы лучше, если бы мы остались дома.'],
+
+      // Past Narration — B1
+      ['past','B1','When we arrived at the airport, we realised that we had forgotten our passports.','Als wir am Flughafen ankamen, stellten wir fest, dass wir unsere Pässe vergessen hatten.','Когда мы приехали в аэропорт, мы поняли, что забыли паспорта.'],
+      ['past','B1','She told me that she had lived in Paris for three years before moving to Berlin.','Sie erzählte mir, dass sie drei Jahre in Paris gelebt hatte, bevor sie nach Berlin zog.','Она рассказала мне, что жила в Париже три года, прежде чем переехать в Берлин.'],
+      ['past','B1','While I was cooking dinner, the phone rang several times.','Während ich das Abendessen kochte, klingelte das Telefon mehrmals.','Пока я готовил ужин, телефон звонил несколько раз.'],
+      ['past','B1','By the time we got to the cinema, the film had already started.','Als wir ins Kino kamen, hatte der Film bereits begonnen.','К тому времени как мы добрались до кинотеатра, фильм уже начался.'],
+      ['past','B1','They had been waiting for over an hour before the bus finally arrived.','Sie hatten über eine Stunde gewartet, bevor der Bus endlich ankam.','Они ждали больше часа, прежде чем автобус наконец пришёл.'],
+      ['past','B1','I remember that it was raining heavily when we left the house.','Ich erinnere mich, dass es stark regnete, als wir das Haus verließen.','Я помню, что шёл сильный дождь, когда мы вышли из дома.'],
+      ['past','B1','He said he would call me as soon as he arrived at the hotel.','Er sagte, er würde mich anrufen, sobald er im Hotel angekommen sei.','Он сказал, что позвонит мне, как только приедет в отель.'],
+      ['past','B1','After they had finished their meal, they went for a walk along the river.','Nachdem sie ihre Mahlzeit beendet hatten, gingen sie am Fluss spazieren.','После того как они закончили трапезу, они пошли гулять вдоль реки.'],
+      ['past','B1','We had never seen such a beautiful sunset before that evening.','Wir hatten vor jenem Abend noch nie einen so schönen Sonnenuntergang gesehen.','До того вечера мы никогда не видели такого красивого заката.'],
+      ['past','B1','The teacher asked us whether we had understood the explanation.','Der Lehrer fragte uns, ob wir die Erklärung verstanden hätten.','Учитель спросил нас, поняли ли мы объяснение.'],
+
+      // Future Plans — B1
+      ['future','B1','By next year, I will have finished my studies.','Bis nächstes Jahr werde ich mein Studium abgeschlossen haben.','К следующему году я закончу учёбу.'],
+      ['future','B1','We are going to move to a new flat as soon as the contract is signed.','Wir werden in eine neue Wohnung ziehen, sobald der Vertrag unterschrieben ist.','Мы переедем в новую квартиру, как только подпишем договор.'],
+      ['future','B1','I am planning to start a new job at the beginning of next month.','Ich plane, Anfang nächsten Monats eine neue Stelle anzutreten.','Я планирую начать новую работу в начале следующего месяца.'],
+      ['future','B1','She is going to visit her grandparents during the summer holidays.','Sie wird ihre Großeltern während der Sommerferien besuchen.','Она собирается навестить бабушку с дедушкой во время летних каникул.'],
+      ['future','B1','If everything goes well, we will have launched the product by December.','Wenn alles gut geht, werden wir das Produkt bis Dezember auf den Markt gebracht haben.','Если всё пойдёт хорошо, мы запустим продукт к декабрю.'],
+      ['future','B1','The conference is going to take place in Vienna next spring.','Die Konferenz wird nächsten Frühling in Wien stattfinden.','Конференция пройдёт в Вене следующей весной.'],
+      ['future','B1','I hope that I will be able to speak fluently by the end of the year.','Ich hoffe, dass ich bis Ende des Jahres fließend sprechen kann.','Я надеюсь, что к концу года смогу свободно говорить.'],
+      ['future','B1','We will let you know as soon as we have made a decision.','Wir werden Sie informieren, sobald wir eine Entscheidung getroffen haben.','Мы сообщим вам, как только примем решение.'],
+      ['future','B1','They are about to leave for the airport, so please hurry.','Sie sind im Begriff, zum Flughafen aufzubrechen, also bitte beeilen Sie sich.','Они собираются выехать в аэропорт, так что поторопитесь.'],
+      ['future','B1','By the time you read this letter, I will already have left the country.','Wenn Sie diesen Brief lesen, werde ich das Land bereits verlassen haben.','К тому времени как вы прочитаете это письмо, я уже покину страну.'],
+
+      // Problem-solving — B2
+      ['problem','B2','The main problem is that there are not enough resources available.','Das Hauptproblem ist, dass nicht genügend Ressourcen zur Verfügung stehen.','Основная проблема в том, что доступных ресурсов недостаточно.'],
+      ['problem','B2','One possible solution would be to reduce the costs significantly.','Eine mögliche Lösung wäre, die Kosten erheblich zu senken.','Одним из возможных решений было бы значительно снизить затраты.'],
+      ['problem','B2','In order to solve the issue, we need to work together more closely.','Um das Problem zu lösen, müssen wir enger zusammenarbeiten.','Чтобы решить проблему, нам нужно теснее сотрудничать.'],
+      ['problem','B2','The situation has become so complicated that nobody knows what to do.','Die Lage ist so kompliziert geworden, dass niemand weiß, was zu tun ist.','Ситуация стала настолько сложной, что никто не знает, что делать.'],
+      ['problem','B2','It is important to consider all the options before making a decision.','Es ist wichtig, alle Möglichkeiten zu berücksichtigen, bevor man eine Entscheidung trifft.','Важно рассмотреть все варианты, прежде чем принимать решение.'],
+      ['problem','B2','Instead of blaming others, we should focus on finding a solution.','Statt anderen die Schuld zu geben, sollten wir uns darauf konzentrieren, eine Lösung zu finden.','Вместо того чтобы винить других, нам следует сосредоточиться на поиске решения.'],
+      ['problem','B2','The more carefully you plan, the fewer problems you will have later.','Je sorgfältiger Sie planen, desto weniger Probleme werden Sie später haben.','Чем тщательнее вы планируете, тем меньше проблем у вас будет позже.'],
+      ['problem','B2','If we had acted sooner, the damage could have been avoided.','Wenn wir früher gehandelt hätten, hätte der Schaden vermieden werden können.','Если бы мы действовали раньше, ущерба можно было бы избежать.'],
+      ['problem','B2','It is not clear yet whether the new approach will actually work.','Es ist noch nicht klar, ob der neue Ansatz tatsächlich funktionieren wird.','Пока неясно, действительно ли новый подход сработает.'],
+      ['problem','B2','We should not give up simply because the first attempt failed.','Wir sollten nicht aufgeben, nur weil der erste Versuch gescheitert ist.','Мы не должны сдаваться только потому, что первая попытка не удалась.'],
+
+      // Culture & Media — B2
+      ['culture','B2','The film, which was directed by a young filmmaker, received excellent reviews.','Der Film, der von einem jungen Regisseur gedreht wurde, erhielt ausgezeichnete Kritiken.','Фильм, снятый молодым режиссёром, получил отличные отзывы.'],
+      ['culture','B2','Reading books can help you to develop your imagination.','Bücher zu lesen kann Ihnen helfen, Ihre Fantasie zu entwickeln.','Чтение книг может помочь вам развить воображение.'],
+      ['culture','B2','Although the concert lasted three hours, the audience did not want to leave.','Obwohl das Konzert drei Stunden dauerte, wollte das Publikum nicht gehen.','Хотя концерт длился три часа, публика не хотела уходить.'],
+      ['culture','B2','I would rather watch a documentary than a reality show.','Ich würde lieber einen Dokumentarfilm als eine Reality-Show sehen.','Я бы предпочёл смотреть документальный фильм, а не реалити-шоу.'],
+      ['culture','B2','The novel, which has been translated into twenty languages, is a bestseller.','Der Roman, der in zwanzig Sprachen übersetzt wurde, ist ein Bestseller.','Роман, переведённый на двадцать языков, является бестселлером.'],
+      ['culture','B2','More and more people prefer streaming services to traditional television.','Immer mehr Menschen bevorzugen Streaming-Dienste gegenüber dem traditionellen Fernsehen.','Всё больше людей предпочитают стриминговые сервисы традиционному телевидению.'],
+      ['culture','B2','It is often said that music is the language of the heart.','Es wird oft gesagt, dass Musik die Sprache des Herzens ist.','Часто говорят, что музыка — язык сердца.'],
+      ['culture','B2','Having grown up in a small town, she was fascinated by the big city.','Da sie in einer kleinen Stadt aufgewachsen war, war sie von der Großstadt fasziniert.','Выросши в маленьком городе, она была очарована большим городом.'],
+      ['culture','B2','The museum exhibition, which opened last week, has attracted many visitors.','Die Museumsausstellung, die letzte Woche eröffnet wurde, hat viele Besucher angezogen.','Выставка в музее, открывшаяся на прошлой неделе, привлекла много посетителей.'],
+      ['culture','B2','Without the support of the audience, the theatre would have closed.','Ohne die Unterstützung des Publikums hätte das Theater geschlossen.','Без поддержки публики театр бы закрылся.'],
+
+      // Describing People & Places — B1
+      ['people','B1','He is the kind of person who always keeps his promises.','Er ist die Art von Person, die immer ihre Versprechen hält.','Он из тех людей, кто всегда сдерживает обещания.'],
+      ['people','B1','The village, which lies at the foot of the mountains, is very picturesque.','Das Dorf, das am Fuße der Berge liegt, ist sehr malerisch.','Деревня, расположенная у подножия гор, очень живописна.'],
+      ['people','B1','She has been working as a nurse since she graduated from university.','Sie arbeitet als Krankenschwester, seit sie ihr Studium abgeschlossen hat.','Она работает медсестрой с тех пор, как окончила университет.'],
+      ['people','B1','My best friend, who I have known for years, is moving abroad.','Mein bester Freund, den ich seit Jahren kenne, zieht ins Ausland.','Мой лучший друг, которого я знаю много лет, переезжает за границу.'],
+      ['people','B1','The new colleague seems to be both competent and friendly.','Der neue Kollege scheint sowohl kompetent als auch freundlich zu sein.','Новый коллега, кажется, и компетентен, и дружелюбен.'],
+      ['people','B1','It is not easy to describe him because he is so different every day.','Es ist nicht leicht, ihn zu beschreiben, weil er jeden Tag so anders ist.','Его нелегко описать, потому что он каждый день разный.'],
+      ['people','B1','The street, which is lined with old trees, is very popular with tourists.','Die Straße, die von alten Bäumen gesäumt ist, ist bei Touristen sehr beliebt.','Улица, обсаженная старыми деревьями, очень популярна у туристов.'],
+      ['people','B1','Although she is only twenty, she already speaks four languages.','Obwohl sie erst zwanzig ist, spricht sie bereits vier Sprachen.','Хотя ей всего двадцать, она уже говорит на четырёх языках.'],
+      ['people','B1','He used to be very shy, but now he is quite confident.','Früher war er sehr schüchtern, aber jetzt ist er ziemlich selbstbewusst.','Раньше он был очень застенчив, но теперь он довольно уверен в себе.'],
+      ['people','B1','The man, whose car was stolen, reported it to the police.','Der Mann, dessen Auto gestohlen wurde, meldete es der Polizei.','Мужчина, у которого украли машину, сообщил об этом в полицию.'],
+
+      // Idioms & Common Phrases — B2
+      ['idioms','B2','It goes without saying that we will support you in this matter.','Es versteht sich von selbst, dass wir Sie in dieser Angelegenheit unterstützen werden.','Само собой разумеется, что мы поддержим вас в этом вопросе.'],
+      ['idioms','B2','At first sight, the plan seemed to be quite reasonable.','Auf den ersten Blick schien der Plan recht vernünftig zu sein.','На первый взгляд план казался вполне разумным.'],
+      ['idioms','B2','The decision was made at short notice, which caused some confusion.','Die Entscheidung wurde kurzfristig getroffen, was einige Verwirrung verursachte.','Решение было принято в короткий срок, что вызвало некоторую путаницу.'],
+      ['idioms','B2','On the whole, we are satisfied with the results of the project.','Im Großen und Ganzen sind wir mit den Ergebnissen des Projekts zufrieden.','В целом мы довольны результатами проекта.'],
+      ['idioms','B2','It is high time that we took action to address this issue.','Es ist höchste Zeit, dass wir Maßnahmen ergreifen, um dieses Problem anzugehen.','Давно пора принять меры для решения этого вопроса.'],
+      ['idioms','B2','In the long run, investing in education will pay off.','Auf lange Sicht wird sich die Investition in Bildung auszahlen.','В долгосрочной перспективе инвестиции в образование окупятся.'],
+      ['idioms','B2','As a matter of fact, I have never been to that country.','Tatsächlich war ich noch nie in jenem Land.','На самом деле я никогда не был в той стране.'],
+      ['idioms','B2','To be honest, I was not expecting such a good result.','Ehrlich gesagt habe ich ein so gutes Ergebnis nicht erwartet.','Честно говоря, я не ожидал такого хорошего результата.'],
+      ['idioms','B2','The situation is getting out of hand, so we need to react quickly.','Die Situation gerät außer Kontrolle, also müssen wir schnell reagieren.','Ситуация выходит из-под контроля, поэтому нам нужно быстро реагировать.'],
+      ['idioms','B2','It is not my cup of tea, but I respect your choice.','Das ist nicht mein Fall, aber ich respektiere Ihre Wahl.','Это не моё, но я уважаю ваш выбор.'],
+
+      // Travel & Accommodation — B2
+      ['accommodation','B2','The hotel, which was recommended by a friend, exceeded our expectations.','Das Hotel, das von einem Freund empfohlen wurde, übertraf unsere Erwartungen.','Отель, который порекомендовал друг, превзошёл наши ожидания.'],
+      ['accommodation','B2','If we had booked earlier, we would have gotten a cheaper room.','Wenn wir früher gebucht hätten, hätten wir ein günstigeres Zimmer bekommen.','Если бы мы забронировали раньше, мы бы получили более дешёвый номер.'],
+      ['accommodation','B2','The guide, who spoke five languages, explained the history of the castle.','Der Führer, der fünf Sprachen sprach, erklärte die Geschichte der Burg.','Гид, говоривший на пяти языках, рассказал историю замка.'],
+      ['accommodation','B2','We had been looking for a suitable hotel for hours before we found one.','Wir hatten stundenlang nach einem geeigneten Hotel gesucht, bevor wir eines fanden.','Мы часами искали подходящий отель, прежде чем нашли его.'],
+      ['accommodation','B2','Despite the long journey, we arrived at our destination in good spirits.','Trotz der langen Reise kamen wir gut gelaunt am Ziel an.','Несмотря на долгую дорогу, мы прибыли к месту назначения в хорошем настроении.'],
+      ['accommodation','B2','The apartment is equipped with everything you need for a comfortable stay.','Die Wohnung ist mit allem ausgestattet, was Sie für einen angenehmen Aufenthalt brauchen.','Квартира оснащена всем необходимым для комфортного проживания.'],
+      ['accommodation','B2','It is advisable to book your tickets well in advance during the holiday season.','Es ist ratsam, Ihre Tickets während der Urlaubssaison rechtzeitig im Voraus zu buchen.','В сезон отпусков желательно бронировать билеты заранее.'],
+      ['accommodation','B2','Having checked into the hotel, we decided to explore the surroundings.','Nachdem wir im Hotel eingecheckt hatten, beschlossen wir, die Umgebung zu erkunden.','Заселившись в отель, мы решили осмотреть окрестности.'],
+      ['accommodation','B2','The town, which is famous for its old town, attracts thousands of visitors.','Die Stadt, die für ihre Altstadt berühmt ist, zieht Tausende von Besuchern an.','Город, известный своим старым городом, привлекает тысячи туристов.'],
+      ['accommodation','B2','We would have stayed longer if the weather had been better.','Wir wären länger geblieben, wenn das Wetter besser gewesen wäre.','Мы бы остались дольше, если бы погода была лучше.'],
+
+      // Communication — B2
+      ['communication','B2','Could you please confirm that you have received our message?','Könnten Sie bitte bestätigen, dass Sie unsere Nachricht erhalten haben?','Не могли бы вы подтвердить, что получили наше сообщение?'],
+      ['communication','B2','I am writing to inquire about the position advertised on your website.','Ich schreibe Ihnen, um mich nach der auf Ihrer Webseite ausgeschriebenen Stelle zu erkundigen.','Я пишу, чтобы узнать о должности, указанной на вашем сайте.'],
+      ['communication','B2','The email, which was sent yesterday, has not been answered yet.','Die E-Mail, die gestern gesendet wurde, wurde noch nicht beantwortet.','На письмо, отправленное вчера, ещё не ответили.'],
+      ['communication','B2','It would be appreciated if you could reply at your earliest convenience.','Es wäre nett, wenn Sie so bald wie möglich antworten könnten.','Было бы признательно, если бы вы ответили при первой возможности.'],
+      ['communication','B2','Please do not hesitate to contact us if you have any further questions.','Bitte zögern Sie nicht, uns zu kontaktieren, wenn Sie weitere Fragen haben.','Пожалуйста, не стесняйтесь обращаться к нам, если у вас есть дополнительные вопросы.'],
+      ['communication','B2','I am afraid I cannot accept your offer under these conditions.','Ich fürchte, ich kann Ihr Angebot unter diesen Bedingungen nicht annehmen.','Боюсь, я не могу принять ваше предложение на таких условиях.'],
+      ['communication','B2','We regret to inform you that your application has not been successful.','Wir bedauern, Ihnen mitteilen zu müssen, dass Ihre Bewerbung nicht erfolgreich war.','Мы с сожалением сообщаем, что ваша заявка не была одобрена.'],
+      ['communication','B2','Thank you for your prompt reply and for the useful information.','Vielen Dank für Ihre schnelle Antwort und die nützlichen Informationen.','Спасибо за быстрый ответ и полезную информацию.'],
+      ['communication','B2','The letter, which had been signed by the director, was sent to all customers.','Der Brief, der vom Direktor unterschrieben worden war, wurde an alle Kunden geschickt.','Письмо, подписанное директором, было отправлено всем клиентам.'],
+      ['communication','B2','I look forward to hearing from you in the near future.','Ich freue mich darauf, bald von Ihnen zu hören.','Я надеюсь получить от вас ответ в ближайшее время.'],
+
+      // Habits & Routines — B1
+      ['habits','B1','I am used to getting up early, so it is not a problem for me.','Ich bin es gewohnt, früh aufzustehen, also ist es kein Problem für mich.','Я привык рано вставать, так что для меня это не проблема.'],
+      ['habits','B1','He used to play football when he was younger, but he stopped.','Früher hat er Fußball gespielt, als er jünger war, aber er hat aufgehört.','Раньше он играл в футбол, когда был моложе, но перестал.'],
+      ['habits','B1','It usually takes me about twenty minutes to get to work.','Normalerweise brauche ich etwa zwanzig Minuten zur Arbeit.','Обычно мне требуется около двадцати минут, чтобы добраться до работы.'],
+      ['habits','B1','I would normally go for a walk after dinner, but today I am too tired.','Normalerweise würde ich nach dem Abendessen spazieren gehen, aber heute bin ich zu müde.','Обычно я хожу гулять после ужина, но сегодня я слишком устал.'],
+      ['habits','B1','She has a habit of checking her phone every few minutes.','Sie hat die Angewohnheit, alle paar Minuten ihr Handy zu überprüfen.','У неё есть привычка проверять телефон каждые несколько минут.'],
+      ['habits','B1','We are not used to eating so late in the evening.','Wir sind es nicht gewohnt, so spät am Abend zu essen.','Мы не привыкли есть так поздно вечером.'],
+      ['habits','B1','As a rule, I try to go to bed before midnight.','In der Regel versuche ich, vor Mitternacht ins Bett zu gehen.','Как правило, я стараюсь ложиться спать до полуночи.'],
+      ['habits','B1','Most of the time, I prefer to cook at home rather than eat out.','Meistens koche ich lieber zu Hause, als auswärts zu essen.','Большую часть времени я предпочитаю готовить дома, а не есть вне дома.'],
+      ['habits','B1','They tend to arrive late, so we always plan accordingly.','Sie neigen dazu, spät anzukommen, also planen wir immer entsprechend.','Они склонны приходить поздно, поэтому мы всегда планируем с учётом этого.'],
+      ['habits','B1','I have been trying to cut down on sugar for months.','Ich versuche seit Monaten, meinen Zuckerkonsum zu reduzieren.','Я уже несколько месяцев пытаюсь сократить потребление сахара.'],
+
+      // Describing Changes — B2
+      ['change','B2','The city has undergone significant changes over the past decade.','Die Stadt hat im letzten Jahrzehnt bedeutende Veränderungen durchgemacht.','За последнее десятилетие город претерпел значительные изменения.'],
+      ['change','B2','The number of people working from home has increased dramatically.','Die Zahl der Menschen, die von zu Hause arbeiten, ist dramatisch gestiegen.','Число людей, работающих из дома, резко возросло.'],
+      ['change','B2','Since the new manager took over, the atmosphere has improved considerably.','Seit der neue Manager übernommen hat, hat sich die Atmosphäre erheblich verbessert.','С тех пор как новый менеджер принял руководство, атмосфера значительно улучшилась.'],
+      ['change','B2','The situation has changed so much that we hardly recognise it.','Die Situation hat sich so sehr verändert, dass wir sie kaum wiedererkennen.','Ситуация изменилась настолько, что мы едва её узнаём.'],
+      ['change','B2','The popularity of electric cars has grown steadily over the years.','Die Beliebtheit von Elektroautos ist im Laufe der Jahre stetig gewachsen.','Популярность электромобилей неуклонно растёт с годами.'],
+      ['change','B2','More and more families are choosing to have fewer children.','Immer mehr Familien entscheiden sich für weniger Kinder.','Всё больше семей решают иметь меньше детей.'],
+      ['change','B2','The way we shop has completely transformed due to the internet.','Die Art, wie wir einkaufen, hat sich durch das Internet völlig verändert.','То, как мы делаем покупки, полностью изменилось благодаря интернету.'],
+      ['change','B2','Prices have risen, but wages have not kept up with them.','Die Preise sind gestiegen, aber die Löhne sind nicht mitgehalten.','Цены выросли, но зарплаты за ними не поспевают.'],
+      ['change','B2','The climate has become noticeably warmer in recent decades.','Das Klima ist in den letzten Jahrzehnten spürbar wärmer geworden.','Климат заметно потеплел за последние десятилетия.'],
+      ['change','B2','The school has changed beyond recognition since it was renovated.','Die Schule hat sich seit der Renovierung bis zur Unkenntlichkeit verändert.','Школа изменилась до неузнаваемости после ремонта.'],
+
+      // Health & Medicine — B2
+      ['medicine','B2','The patient, who had been suffering from headaches, was referred to a specialist.','Der Patient, der unter Kopfschmerzen gelitten hatte, wurde an einen Spezialisten überwiesen.','Пациента, страдавшего от головных болей, направили к специалисту.'],
+      ['medicine','B2','It is essential that you take the medication exactly as prescribed.','Es ist wichtig, dass Sie die Medikamente genau wie verschrieben einnehmen.','Важно принимать лекарства точно так, как прописано.'],
+      ['medicine','B2','Should the symptoms persist, you should consult your doctor immediately.','Sollten die Symptome anhalten, sollten Sie sofort Ihren Arzt konsultieren.','Если симптомы сохранятся, вам следует немедленно обратиться к врачу.'],
+      ['medicine','B2','The research, which was carried out over ten years, produced surprising results.','Die Forschung, die über zehn Jahre durchgeführt wurde, lieferte überraschende Ergebnisse.','Исследование, проводившееся десять лет, дало удивительные результаты.'],
+      ['medicine','B2','Smoking has been proven to increase the risk of serious diseases.','Es ist erwiesen, dass Rauchen das Risiko schwerer Krankheiten erhöht.','Доказано, что курение повышает риск серьёзных заболеваний.'],
+      ['medicine','B2','If the treatment had started earlier, the recovery would have been faster.','Wenn die Behandlung früher begonnen hätte, wäre die Genesung schneller gewesen.','Если бы лечение началось раньше, выздоровление было бы быстрее.'],
+      ['medicine','B2','The nurse explained how often the medicine should be taken.','Die Krankenschwester erklärte, wie oft das Medikament eingenommen werden sollte.','Медсестра объяснила, как часто следует принимать лекарство.'],
+      ['medicine','B2','More and more people are turning to alternative forms of medicine.','Immer mehr Menschen wenden sich alternativen Medizinformen zu.','Всё больше людей обращаются к альтернативной медицине.'],
+      ['medicine','B2','The hospital is currently being modernised to meet the latest standards.','Das Krankenhaus wird derzeit modernisiert, um den neuesten Standards zu entsprechen.','Больница в настоящее время модернизируется, чтобы соответствовать новейшим стандартам.'],
+      ['medicine','B2','Although the operation was successful, the patient still needs to recover.','Obwohl die Operation erfolgreich war, muss sich der Patient noch erholen.','Хотя операция прошла успешно, пациенту ещё нужно восстановиться.'],
+
+      // Work-life balance — B2
+      ['worklife','B2','Finding a good balance between work and personal life is not always easy.','Eine gute Balance zwischen Arbeit und Privatleben zu finden, ist nicht immer einfach.','Найти хороший баланс между работой и личной жизнью не всегда легко.'],
+      ['worklife','B2','Many employees feel that they are expected to be available around the clock.','Viele Arbeitnehmer haben das Gefühl, dass von ihnen erwartet wird, rund um die Uhr erreichbar zu sein.','Многие сотрудники чувствуют, что от них ждут доступности круглосуточно.'],
+      ['worklife','B2','If companies offered more flexible hours, employees would be more satisfied.','Wenn Unternehmen flexiblere Arbeitszeiten anbieten würden, wären die Mitarbeiter zufriedener.','Если бы компании предлагали более гибкий график, сотрудники были бы довольнее.'],
+      ['worklife','B2','The pandemic has shown that working from home is possible for many jobs.','Die Pandemie hat gezeigt, dass Heimarbeit für viele Berufe möglich ist.','Пандемия показала, что работа из дома возможна для многих профессий.'],
+      ['worklife','B2','Despite the higher salary, she decided to take a less demanding position.','Trotz des höheren Gehalts entschied sie sich für eine weniger anspruchsvolle Position.','Несмотря на более высокую зарплату, она решила занять менее требовательную должность.'],
+      ['worklife','B2','More and more people are choosing to work part-time to spend time with family.','Immer mehr Menschen entscheiden sich für Teilzeitarbeit, um Zeit mit der Familie zu verbringen.','Всё больше людей выбирают работу на неполный день, чтобы проводить время с семьёй.'],
+      ['worklife','B2','It is important to take regular breaks to avoid burnout.','Es ist wichtig, regelmäßig Pausen zu machen, um einem Burnout vorzubeugen.','Важно регулярно делать перерывы, чтобы избежать выгорания.'],
+      ['worklife','B2','The manager, who has been with the company for years, understands the team well.','Der Manager, der seit Jahren im Unternehmen ist, versteht das Team gut.','Менеджер, который работает в компании много лет, хорошо понимает команду.'],
+      ['worklife','B2','Having worked overtime for months, he finally decided to take a holiday.','Nachdem er monatelang Überstunden gemacht hatte, beschloss er schließlich, Urlaub zu nehmen.','Проработав сверхурочно несколько месяцев, он наконец решил взять отпуск.'],
+      ['worklife','B2','Unless we change our working habits, stress will become a bigger problem.','Wenn wir unsere Arbeitsgewohnheiten nicht ändern, wird Stress zu einem größeren Problem werden.','Если мы не изменим свои рабочие привычки, стресс станет ещё большей проблемой.'],
+
+      // Daily Life — B1
+      ['daily','B1','I usually leave the house at half past seven to avoid the rush hour.','Normalerweise verlasse ich das Haus um halb acht, um dem Berufsverkehr zu entgehen.','Обычно я выхожу из дома в половине восьмого, чтобы избежать часа пик.'],
+      ['daily','B1','Every morning, she checks her emails before she has breakfast.','Jeden Morgen prüft sie ihre E-Mails, bevor sie frühstückt.','Каждое утро она проверяет почту перед завтраком.'],
+      ['daily','B1','We often meet for coffee on Fridays after work.','Wir treffen uns oft freitags nach der Arbeit auf einen Kaffee.','Мы часто встречаемся на кофе по пятницам после работы.'],
+      ['daily','B1','It has been raining for three days, so I have not left the house much.','Es regnet seit drei Tagen, also habe ich das Haus kaum verlassen.','Дождь идёт уже три дня, поэтому я почти не выходил из дома.'],
+      ['daily','B1','I have just finished reading a book that I really enjoyed.','Ich habe gerade ein Buch zu Ende gelesen, das mir sehr gefallen hat.','Я только что дочитал книгу, которая мне очень понравилась.'],
+      ['daily','B1','While I was waiting for the bus, I met an old friend.','Während ich auf den Bus wartete, traf ich einen alten Freund.','Пока я ждал автобус, я встретил старого друга.'],
+      ['daily','B1','My brother is going to visit us next month, and we are planning a trip.','Mein Bruder wird uns nächsten Monat besuchen, und wir planen eine Reise.','Мой брат собирается навестить нас в следующем месяце, и мы планируем поездку.'],
+      ['daily','B1','I have been meaning to call you all week, but I have been so busy.','Ich wollte dich die ganze Woche anrufen, aber ich war so beschäftigt.','Я всю неделю собирался тебе позвонить, но был очень занят.'],
+      ['daily','B1','It is the first time that I have tried this dish, and I love it.','Es ist das erste Mal, dass ich dieses Gericht probiere, und ich liebe es.','Это первый раз, когда я пробую это блюдо, и оно мне очень нравится.'],
+      ['daily','B1','By the time we got home, it had started to snow heavily.','Als wir zu Hause ankamen, hatte es begonnen, stark zu schneien.','К тому времени как мы добрались домой, начался сильный снег.']
+    ];
+
+    function buildStarterCards() {
+      const nowIso = getVirtualNow().toISOString();
+      const cards = [];
+      const directions = [['de','en'],['de','ru'],['en','de'],['ru','de'],['en','ru'],['ru','en']];
+      SENTENCE_BANK.forEach(([cat, level, en, de, ru], i) => {
+        const texts = { en, de, ru };
+        directions.forEach(([from, to]) => {
+          cards.push({
+            id: `s-${i + 1}-${from}-${to}`,
+            lang: to,
+            fromLang: from.toUpperCase(),
+            prompt: texts[from],
+            target: texts[to],
+            hint: '',
+            cat,
+            level,
+            stage: 0,
+            dueAt: nowIso
+          });
+        });
+      });
+      return cards;
+    }
+
+    // Additional offline B1/B2 fallback sentences for AI Generate across all 6 pairs
+    const OFFLINE_FALLBACK = [
+      { lang: 'en', fromLang: 'DE', target: 'It depends on how much time we have.', prompt: 'Es hängt davon ab, wie viel Zeit wir haben.', hint: 'DE → EN: depends on' },
+      { lang: 'ru', fromLang: 'DE', target: 'Это зависит от того, сколько у нас времени.', prompt: 'Es hängt davon ab, wie viel Zeit wir haben.', hint: 'DE → RU: зависит от' },
+      { lang: 'de', fromLang: 'EN', target: 'Wir beenden den Bericht bis Ende der Woche.', prompt: 'We will finish the report by the end of the week.', hint: 'EN → DE: bis Ende der Woche' },
+      { lang: 'de', fromLang: 'RU', target: 'Ich habe vergessen, die Datei vor dem Gehen zu speichern.', prompt: 'Я забыл сохранить файл перед выходом.', hint: 'RU → DE: speichern' },
+      { lang: 'en', fromLang: 'DE', target: 'Do you have any questions about the contract?', prompt: 'Haben Sie noch Fragen zum Vertrag?', hint: 'DE → EN: contract' },
+      { lang: 'ru', fromLang: 'DE', target: 'У вас ещё есть вопросы по договору?', prompt: 'Haben Sie noch Fragen zum Vertrag?', hint: 'DE → RU: по договору' },
+      { lang: 'ru', fromLang: 'EN', target: 'Не могли бы вы отправить отчёт сегодня?', prompt: 'Could you send the report today?', hint: 'EN → RU: отправить отчёт' },
+      { lang: 'en', fromLang: 'RU', target: 'We need to confirm the booking by noon.', prompt: 'Нам нужно подтвердить бронь до полудня.', hint: 'RU → EN: confirm the booking' }
+    ];
+
+    let state = {
+      cards: [],
+      simulatedDays: 0,
+      reviewedToday: 0,
+      streak: 0,
+      lastReviewDate: '',
+      languageFilter: 'all',
+      directionFilter: 'all',
+      libraryLang: 'all',
+      libraryShowAll: false,
+      practiceMode: 'due',
+      stageFilter: null,
+      currentView: 'practice',
+      currentCardId: null,
+      submission: null,
+      showHint: false,
+      showAnswer: false,
+      flowersEnabled: true,
+      isSubmitting: false
+    };
+
+    function initStarterCards() {
+      return buildStarterCards();
+    }
+
+    function getCardDirection(card) {
+      return `${String(card.fromLang || 'en').toLowerCase()}-${String(card.lang || 'en').toLowerCase()}`;
+    }
+
+    function sanitizeCards(rawCards) {
+      const nowIso = getVirtualNow().toISOString();
+      const seen = new Set();
+      const cleaned = [];
+      for (const item of (Array.isArray(rawCards) ? rawCards : [])) {
+        if (!item || typeof item !== 'object') continue;
+        const lang = ['ru', 'de', 'en'].includes(String(item.lang || '').toLowerCase())
+          ? String(item.lang).toLowerCase()
+          : 'en';
+        const fromLang = ['ru', 'de', 'en'].includes(String(item.fromLang || '').toLowerCase())
+          ? String(item.fromLang).toUpperCase()
+          : (lang === 'en' ? 'DE' : 'EN');
+        const prompt = String(item.prompt || '').trim();
+        const target = String(item.target || '').trim();
+        if (!prompt || !target) continue;
+        let id = String(item.id || `${fromLang.toLowerCase()}-${lang}-${cleaned.length + 1}`).trim();
+        if (seen.has(id)) {
+          id = `${id}-${cleaned.length + 1}`;
+        }
+        seen.add(id);
+        const stageNum = Number.isFinite(Number(item.stage))
+          ? Math.max(0, Math.min(5, Math.floor(Number(item.stage))))
+          : 0;
+        const parsedDue = Date.parse(item.dueAt);
+        const dueAt = Number.isFinite(parsedDue) ? new Date(parsedDue).toISOString() : nowIso;
+        cleaned.push({
+          id,
+          lang,
+          fromLang,
+          prompt,
+          target,
+          hint: String(item.hint || '').trim(),
+          cat: String(item.cat || '').trim(),
+          level: String(item.level || '').trim(),
+          stage: stageNum,
+          dueAt
+        });
+      }
+      return cleaned;
+    }
+
+    function getVirtualNow() {
+      const d = new Date();
+      d.setDate(d.getDate() + state.simulatedDays);
+      return d;
+    }
+
+    function getTodayKey() {
+      return getVirtualNow().toISOString().slice(0, 10);
+    }
+
+    function isDue(card) {
+      const t = Date.parse(card.dueAt);
+      return !Number.isFinite(t) || t <= getVirtualNow().getTime();
+    }
+
+    function loadState() {
+      let parsed = null;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) parsed = JSON.parse(raw);
+        // Migrate progress from the standalone B1/B2 version (2.html) when present.
+        if (!parsed || !Array.isArray(parsed.cards) || !parsed.cards.length) {
+          const b1b2Raw = localStorage.getItem('linguacycle_b1b2_v1');
+          if (b1b2Raw) parsed = JSON.parse(b1b2Raw);
+        }
+        if (!parsed || !Array.isArray(parsed.cards) || !parsed.cards.length) {
+          for (const legacyKey of LEGACY_STORAGE_KEYS) {
+            const legacyRaw = localStorage.getItem(legacyKey);
+            if (!legacyRaw) continue;
+            const legacyParsed = JSON.parse(legacyRaw);
+            if (legacyParsed && Array.isArray(legacyParsed.cards) && legacyParsed.cards.length) {
+              parsed = legacyParsed;
+              break;
+            }
+          }
+        }
+      } catch {
+        parsed = null;
+      }
+
+      if (parsed && typeof parsed === 'object') {
+        const sanitized = sanitizeCards(parsed.cards);
+        const bankCards = initStarterCards();
+        const existingIds = new Set(sanitized.map(card => card.id));
+        // Preserve the user's existing cards and progress while adding every missing B1/B2 entry.
+        state.cards = [...sanitized, ...bankCards.filter(card => !existingIds.has(card.id))];
+        state.simulatedDays = Number.isFinite(Number(parsed.simulatedDays)) ? Math.max(0, Math.floor(Number(parsed.simulatedDays))) : 0;
+        state.reviewedToday = Number.isFinite(Number(parsed.reviewedToday)) ? Math.max(0, Math.floor(Number(parsed.reviewedToday))) : 0;
+        state.streak = Number.isFinite(Number(parsed.streak)) ? Math.max(0, Math.floor(Number(parsed.streak))) : 0;
+        state.lastReviewDate = typeof parsed.lastReviewDate === 'string' && parsed.lastReviewDate ? parsed.lastReviewDate : getTodayKey();
+      } else {
+        state.cards = initStarterCards();
+        state.lastReviewDate = getTodayKey();
+      }
+
+      if (state.lastReviewDate !== getTodayKey()) {
+        state.reviewedToday = 0;
+        state.lastReviewDate = getTodayKey();
+      }
+
+      try {
+        const pref = localStorage.getItem(FLOWER_PREF_KEY);
+        if (pref !== null) state.flowersEnabled = pref === 'true';
+        const savedKey = localStorage.getItem(GEMINI_KEY_STORAGE);
+        const keyInput = document.getElementById('ai-api-key');
+        if (savedKey && keyInput) keyInput.value = savedKey;
+      } catch {}
+
+      saveState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          cards: state.cards,
+          simulatedDays: state.simulatedDays,
+          reviewedToday: state.reviewedToday,
+          streak: state.streak,
+          lastReviewDate: state.lastReviewDate
+        }));
+        localStorage.setItem(FLOWER_PREF_KEY, String(state.flowersEnabled));
+      } catch {}
+    }
+
+    function syncFlowerToggle() {
+      const btn = document.getElementById('flower-toggle-btn');
+      const label = document.getElementById('flower-toggle-label');
+      if (!btn || !label) return;
+      btn.setAttribute('aria-pressed', String(state.flowersEnabled));
+      label.textContent = state.flowersEnabled ? 'Flowers: On' : 'Flowers: Off';
+      btn.classList.toggle('opacity-60', !state.flowersEnabled);
+    }
+
+    function toggleFlowers() {
+      state.flowersEnabled = !state.flowersEnabled;
+      saveState();
+      syncFlowerToggle();
+      if (!state.flowersEnabled && flowerEngine) {
+        flowerEngine.clear();
+      }
+      showToast(state.flowersEnabled ? 'Flower celebration enabled' : 'Flower celebration muted');
+    }
+
+    // Canvas particle engine that launches multi-petal blossoms & stems on correct answers.
+    class FlowerBurstEngine {
+      constructor(canvas) {
+        this.canvas = canvas;
+        this.ctx = canvas ? canvas.getContext('2d') : null;
+        this.particles = [];
+        this.rafId = null;
+        this.palette = [
+          { petal: '#FB7185', center: '#FDE047', stem: '#16A34A' },
+          { petal: '#F472B6', center: '#FEF08A', stem: '#15803D' },
+          { petal: '#FBBF24', center: '#92400E', stem: '#22C55E' },
+          { petal: '#A78BFA', center: '#FEF9C3', stem: '#16A34A' },
+          { petal: '#38BDF8', center: '#FEF08A', stem: '#059669' },
+          { petal: '#FB923C', center: '#FFFBEB', stem: '#15803D' }
+        ];
+        this.resize = this.resize.bind(this);
+        this.tick = this.tick.bind(this);
+        this.resize();
+        window.addEventListener('resize', this.resize);
+      }
+
+      resize() {
+        if (!this.canvas || !this.ctx) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        this.width = window.innerWidth;
+        this.height = window.innerHeight;
+        this.canvas.width = Math.floor(this.width * dpr);
+        this.canvas.height = Math.floor(this.height * dpr);
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      prefersReducedMotion() {
+        return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      }
+
+      clear() {
+        this.particles = [];
+        if (this.rafId) {
+          cancelAnimationFrame(this.rafId);
+          this.rafId = null;
+        }
+        if (this.ctx) this.ctx.clearRect(0, 0, this.width, this.height);
+      }
+
+      spawnFromCard(accentHex) {
+        if (!state.flowersEnabled || this.prefersReducedMotion() || !this.ctx) return;
+
+        const cardEl = document.querySelector('#practice-stage article');
+        const rect = cardEl ? cardEl.getBoundingClientRect() : {
+          left: this.width * 0.25,
+          right: this.width * 0.75,
+          top: this.height * 0.35,
+          bottom: this.height * 0.7
+        };
+
+        const originX = (rect.left + rect.right) / 2;
+        const originY = rect.top + rect.height * 0.65;
+        const count = 42;
+
+        for (let i = 0; i < count; i++) {
+          const theme = this.palette[i % this.palette.length];
+          const isAccentFlower = i % 7 === 0 && accentHex;
+          const spreadAngle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.45;
+          const speed = 4.5 + Math.random() * 9.5;
+          const spreadX = rect.left + Math.random() * Math.max(40, rect.width);
+
+          this.particles.push({
+            x: i < count * 0.65 ? originX + (Math.random() - 0.5) * 90 : spreadX,
+            y: i < count * 0.65 ? originY + (Math.random() - 0.5) * 30 : rect.bottom - 12,
+            vx: Math.cos(spreadAngle) * speed + (Math.random() - 0.5) * 3.5,
+            vy: Math.sin(spreadAngle) * speed - (1.5 + Math.random() * 3.5),
+            gravity: 0.14 + Math.random() * 0.08,
+            drag: 0.986,
+            swayPhase: Math.random() * Math.PI * 2,
+            swaySpeed: 0.04 + Math.random() * 0.05,
+            rotation: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 0.11,
+            size: 9 + Math.random() * 10,
+            petals: Math.random() < 0.5 ? 5 : 6,
+            hasStem: Math.random() < 0.45,
+            alpha: 1,
+            life: 0,
+            maxLife: 95 + Math.floor(Math.random() * 55),
+            petalColor: isAccentFlower ? accentHex : theme.petal,
+            centerColor: theme.center,
+            stemColor: theme.stem
+          });
+        }
+
+        if (!this.rafId) {
+          this.rafId = requestAnimationFrame(this.tick);
+        }
+      }
+
+      drawFlower(p) {
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rotation);
+
+        if (p.hasStem) {
+          ctx.strokeStyle = p.stemColor;
+          ctx.lineWidth = Math.max(1.5, p.size * 0.12);
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(0, p.size * 0.35);
+          ctx.quadraticCurveTo(p.size * 0.25, p.size * 0.95, 0, p.size * 1.45);
+          ctx.stroke();
+
+          ctx.fillStyle = p.stemColor;
+          ctx.beginPath();
+          ctx.ellipse(p.size * 0.32, p.size * 0.95, p.size * 0.28, p.size * 0.13, 0.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = p.petalColor;
+        for (let i = 0; i < p.petals; i++) {
+          const angle = (i * Math.PI * 2) / p.petals;
+          ctx.save();
+          ctx.rotate(angle);
+          ctx.beginPath();
+          ctx.ellipse(0, -p.size * 0.52, p.size * 0.32, p.size * 0.52, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.fillStyle = p.centerColor;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size * 0.24, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      tick() {
+        if (!this.ctx) return;
+        this.ctx.clearRect(0, 0, this.width, this.height);
+
+        const next = [];
+        for (const p of this.particles) {
+          p.life += 1;
+          p.swayPhase += p.swaySpeed;
+          p.vx = p.vx * p.drag + Math.cos(p.swayPhase) * 0.08;
+          p.vy = p.vy * p.drag + p.gravity;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rotation += p.vRot;
+
+          const fadeStart = p.maxLife * 0.65;
+          if (p.life > fadeStart) {
+            p.alpha = 1 - (p.life - fadeStart) / (p.maxLife - fadeStart);
+          }
+
+          if (p.life < p.maxLife && p.y < this.height + 80) {
+            this.drawFlower(p);
+            next.push(p);
+          }
+        }
+
+        this.particles = next;
+        if (this.particles.length > 0) {
+          this.rafId = requestAnimationFrame(this.tick);
+        } else {
+          this.rafId = null;
+        }
+      }
+    }
+
+    const flowerEngine = new FlowerBurstEngine(document.getElementById('flower-canvas'));
+
+    function normalizeText(s) {
+      return String(s || '')
+        .toLowerCase()
+        .replace(/ё/g, 'е')
+        .replace(/[.,!?;:"'„“»«()—–-]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function computeWordDiff(userText, targetText) {
+      const uWords = normalizeText(userText).split(' ').filter(Boolean);
+      const tWords = normalizeText(targetText).split(' ').filter(Boolean);
+      const tSet = new Set(tWords);
+      return uWords.map((word, idx) => ({
+        word,
+        ok: tWords[idx] === word || tSet.has(word)
+      }));
+    }
+
+    function switchView(view) {
+      state.currentView = view;
+      const isPractice = view === 'practice';
+      document.getElementById('view-practice').classList.toggle('hidden', !isPractice);
+      document.getElementById('view-library').classList.toggle('hidden', isPractice);
+
+      const tabP = document.getElementById('tab-practice');
+      const tabL = document.getElementById('tab-library');
+      tabP.className = isPractice
+        ? 'px-4 py-1.5 rounded-full text-xs sm:text-[13px] font-medium bg-white text-[#111827] shadow-xs transition-all'
+        : 'px-4 py-1.5 rounded-full text-xs sm:text-[13px] font-medium text-[#6B7280] hover:text-[#111827] transition-all';
+      tabL.className = !isPractice
+        ? 'px-4 py-1.5 rounded-full text-xs sm:text-[13px] font-medium bg-white text-[#111827] shadow-xs transition-all'
+        : 'px-4 py-1.5 rounded-full text-xs sm:text-[13px] font-medium text-[#6B7280] hover:text-[#111827] transition-all';
+
+      if (!isPractice) renderLibrary();
+      else renderPractice();
+    }
+
+    function setLanguageFilter(lang) {
+      state.languageFilter = lang;
+      state.directionFilter = 'all';
+      state.currentCardId = null;
+      state.submission = null;
+      state.showHint = false;
+      state.showAnswer = false;
+      renderPractice();
+    }
+
+    function setDirectionFilter(dir) {
+      state.directionFilter = dir;
+      if (dir !== 'all') {
+        const [, targetLang] = dir.split('-');
+        if (ACCENTS[targetLang]) state.languageFilter = targetLang;
+      }
+      state.currentCardId = null;
+      state.submission = null;
+      state.showHint = false;
+      state.showAnswer = false;
+      renderPractice();
+    }
+
+    function togglePracticeMode() {
+      state.practiceMode = state.practiceMode === 'due' ? 'all' : 'due';
+      state.currentCardId = null;
+      state.submission = null;
+      renderPractice();
+    }
+
+    function setStageFilter(stage) {
+      const next = (stage === null || state.stageFilter === stage) ? null : stage;
+      state.stageFilter = next;
+      state.currentCardId = null;
+      state.submission = null;
+      if (state.explanation !== undefined) state.explanation = null;
+      state.showHint = false;
+      state.showAnswer = false;
+      if (next !== null) {
+        state.practiceMode = 'all';
+      }
+      renderPractice();
+      if (next !== null) {
+        const stageEl = document.getElementById('practice-stage');
+        if (stageEl) stageEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+
+    function practiceSpecificCard(cardId) {
+      const card = state.cards.find(c => c.id === cardId);
+      if (!card) return;
+      state.stageFilter = card.stage;
+      state.practiceMode = 'all';
+      state.currentCardId = card.id;
+      state.submission = null;
+      if (state.explanation !== undefined) state.explanation = null;
+      state.showHint = false;
+      state.showAnswer = false;
+      renderPractice();
+      const stageEl = document.getElementById('practice-stage');
+      if (stageEl) stageEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function getQueue() {
+      let pool = state.cards.slice();
+      if (state.directionFilter !== 'all') {
+        pool = pool.filter(c => getCardDirection(c) === state.directionFilter);
+      } else if (state.languageFilter !== 'all') {
+        pool = pool.filter(c => c.lang === state.languageFilter);
+      }
+      if (state.stageFilter !== null) {
+        pool = pool.filter(c => (Number(c.stage) || 0) === state.stageFilter);
+      } else if (state.practiceMode === 'due') {
+        pool = pool.filter(isDue);
+      }
+      // Interleave languages when in All Mixed mode so the user switches languages naturally
+      if (state.languageFilter === 'all' && state.directionFilter === 'all' && pool.length > 1) {
+        const buckets = { ru: [], de: [], en: [] };
+        for (const card of pool) {
+          if (buckets[card.lang]) buckets[card.lang].push(card);
+          else buckets.en.push(card);
+        }
+        const order = ['de', 'ru', 'en'];
+        const interleaved = [];
+        let added = true;
+        let idx = 0;
+        while (added) {
+          added = false;
+          for (const lang of order) {
+            if (idx < buckets[lang].length) {
+              interleaved.push(buckets[lang][idx]);
+              added = true;
+            }
+          }
+          idx += 1;
+        }
+        return interleaved;
+      }
+      return pool;
+    }
+
+    function updateFilterPills() {
+      const counts = {
+        all: state.cards.filter(isDue).length,
+        ru: state.cards.filter(c => c.lang === 'ru' && isDue(c)).length,
+        de: state.cards.filter(c => c.lang === 'de' && isDue(c)).length,
+        en: state.cards.filter(c => c.lang === 'en' && isDue(c)).length
+      };
+
+      document.getElementById('count-all').textContent = counts.all;
+      document.getElementById('count-ru').textContent = counts.ru;
+      document.getElementById('count-de').textContent = counts.de;
+      document.getElementById('count-en').textContent = counts.en;
+
+      document.querySelectorAll('.filter-pill').forEach(btn => {
+        const key = btn.dataset.filter;
+        const active = key === state.languageFilter;
+        const badge = btn.querySelector('span:last-child');
+        if (active) {
+          const acc = ACCENTS[key];
+          btn.style.backgroundColor = acc ? acc.bg : '#111827';
+          btn.style.color = acc ? acc.text : '#FFFFFF';
+          btn.style.borderColor = acc ? acc.border : '#111827';
+          if (badge) {
+            badge.style.backgroundColor = acc ? acc.hex : 'rgba(255,255,255,0.2)';
+            badge.style.color = '#FFFFFF';
+          }
+        } else {
+          btn.style.backgroundColor = '#FFFFFF';
+          btn.style.color = '#6B7280';
+          btn.style.borderColor = '#E5E7EB';
+          if (badge) {
+            badge.style.backgroundColor = '#F3F4F6';
+            badge.style.color = '#374151';
+          }
+        }
+      });
+
+      document.getElementById('queue-mode-label').textContent = state.practiceMode === 'due' ? 'Due now' : 'All cards';
+
+      const stageBadge = document.getElementById('stage-filter-badge');
+      const stageBadgeText = document.getElementById('stage-filter-badge-text');
+      if (stageBadge && stageBadgeText) {
+        if (state.stageFilter !== null) {
+          stageBadge.classList.remove('hidden');
+          stageBadgeText.textContent = `Stage: ${STAGE_LABELS[state.stageFilter] || state.stageFilter}`;
+        } else {
+          stageBadge.classList.add('hidden');
+        }
+      }
+
+      document.querySelectorAll('.dir-pill').forEach(btn => {
+        const dir = btn.dataset.dir;
+        const active = dir === state.directionFilter;
+        btn.style.backgroundColor = active ? '#111827' : '#FFFFFF';
+        btn.style.color = active ? '#FFFFFF' : '#6B7280';
+        btn.style.borderColor = active ? '#111827' : '#E5E7EB';
+      });
+
+      document.getElementById('stat-reviewed').textContent = state.reviewedToday;
+      document.getElementById('stat-streak').textContent = state.streak;
+      document.getElementById('stat-due').textContent = counts.all;
+
+      const banner = document.getElementById('sim-banner');
+      if (state.simulatedDays > 0) {
+        banner.classList.remove('hidden');
+        document.getElementById('sim-offset-text').textContent = `+${state.simulatedDays}d`;
+        document.getElementById('sim-date-text').textContent = `(${getTodayKey()})`;
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function renderStepper(stage, accentHex) {
+      const el = document.getElementById('srs-stepper');
+      el.innerHTML = STAGE_LABELS.map((label, idx) => {
+        const done = idx < stage;
+        const current = idx === stage;
+        const dotStyle = current
+          ? `background:${accentHex}; color:#FFFFFF; border-color:${accentHex};`
+          : done
+            ? `background:#ECFDF5; color:#047857; border-color:#A7F3D0;`
+            : `background:#F8F9FB; color:#9CA3AF; border-color:#E5E7EB;`;
+        const connector = idx < STAGE_LABELS.length - 1
+          ? `<div class="flex-1 h-0.5 mx-1.5 rounded-full ${idx < stage ? 'bg-emerald-300' : 'bg-[#E5E7EB]'}"></div>`
+          : '';
+        return `
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span class="px-2 py-0.5 rounded-full font-mono text-[10px] font-semibold border" style="${dotStyle}">${label}</span>
+          </div>
+          ${connector}
+        `;
+      }).join('');
+    }
+
+    function renderPractice() {
+      updateFilterPills();
+      const queue = getQueue();
+      let card = queue.find(c => c.id === state.currentCardId) || queue[0] || null;
+      state.currentCardId = card ? card.id : null;
+
+      const activeAccent = card ? (ACCENTS[card.lang] || ACCENTS.en) : (ACCENTS[state.languageFilter] || { hex: '#111827', ring: 'rgba(17,24,39,0.14)' });
+      document.documentElement.style.setProperty('--accent', activeAccent.hex);
+      document.documentElement.style.setProperty('--accent-ring', activeAccent.ring);
+
+      renderStepper(card ? card.stage : 0, activeAccent.hex);
+
+      const stageEl = document.getElementById('practice-stage');
+      if (!card) {
+        stageEl.innerHTML = `
+          <div class="card-in bg-white border border-slate-200/70 rounded-3xl p-10 text-center elev-md">
+            <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-slate-100 flex items-center justify-center text-2xl">🎉</div>
+            <p class="text-lg font-bold text-slate-900">All caught up for now</p>
+            <p class="text-sm text-slate-500 mt-1.5 max-w-sm mx-auto">No sentences are due in this filter. Switch to All cards or use Time Travel in Library.</p>
+            <div class="mt-6 flex items-center justify-center gap-2">
+              <button type="button" onclick="togglePracticeMode()" class="px-4 py-2.5 rounded-xl text-xs font-semibold btn-ghost text-slate-800">Practice all cards</button>
+              <button type="button" onclick="switchView('library')" class="px-4 py-2.5 rounded-xl text-xs font-semibold btn-primary text-white">Open Library</button>
+            </div>
+          </div>`;
+        renderStatusOverview();
+        return;
+      }
+
+      const accent = ACCENTS[card.lang] || ACCENTS.en;
+      const umlauts = card.lang === 'de'
+        ? `<div class="mt-2.5 flex flex-wrap gap-1.5">
+            ${['ä', 'ö', 'ü', 'ß', 'Ä', 'Ö', 'Ü'].map(ch =>
+              `<button type="button" onclick="insertChar('${ch}')" class="px-2.5 py-1 rounded-lg bg-[#F8F9FB] border border-[#E5E7EB] hover:bg-[#F3F4F6] font-mono text-xs text-[#111827]">${ch}</button>`
+            ).join('')}
+          </div>`
+        : '';
+
+      let feedback = '';
+      let inputVal = '';
+      if (state.submission && state.submission.cardId === card.id) {
+        inputVal = state.submission.input;
+        if (state.submission.correct) {
+          const nextLabel = state.submission.stage >= 5 ? 'Mastered (30d)' : `${state.submission.days} day${state.submission.days === 1 ? '' : 's'}`;
+          feedback = `
+            <div class="mt-5 p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p class="text-sm font-semibold text-emerald-900">Correct! Scheduled for repeat in ${nextLabel}.</p>
+                <p class="text-xs text-emerald-700 mt-0.5">SRS Stage: ${STAGE_LABELS[state.submission.stage]}</p>
+              </div>
+              <button type="button" onclick="nextCard()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-700 text-white hover:bg-emerald-800">Next card →</button>
+            </div>
+          `;
+        } else {
+          const diff = computeWordDiff(state.submission.input, card.target);
+          const pills = diff.map(t => t.ok
+            ? `<span class="inline-block px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-mono text-xs">${escapeHtml(t.word)}</span>`
+            : `<span class="inline-block px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 font-mono text-xs underline decoration-rose-600">${escapeHtml(t.word)}</span>`
+          ).join(' ');
+          feedback = `
+            <div class="mt-5 p-4 rounded-xl bg-rose-50 border border-rose-200">
+              <div class="flex items-center justify-between gap-2 mb-2.5">
+                <span class="text-xs font-semibold text-rose-900">Reset to Stage 0 — due immediately for retry</span>
+                <button type="button" onclick="retryCard()" class="font-mono text-xs font-semibold text-rose-700 underline">Retry</button>
+              </div>
+              <div class="flex flex-wrap gap-1.5 mb-2.5">${pills}</div>
+              <p class="text-xs text-rose-950"><strong>Expected:</strong> ${escapeHtml(card.target)}</p>
+              <div class="mt-3 flex justify-end">
+                <button type="button" onclick="nextCard()" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-rose-200 text-rose-800 hover:bg-rose-100/60">Next card →</button>
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      stageEl.innerHTML = `
+        <article class="card-in bg-white border border-[#E5E7EB] rounded-3xl overflow-hidden shadow-sm">
+          <div class="h-1.5 w-full" style="background:linear-gradient(90deg, ${accent.hex}, ${accent.hex}aa)"></div>
+          <div class="p-6 sm:p-8">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-6">
+              <div class="flex items-center gap-2">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-[11px] font-bold border" style="background:${accent.bg}; color:${accent.text}; border-color:${accent.border}">
+                  <span class="w-1.5 h-1.5 rounded-full" style="background:${accent.hex}"></span>
+                  ${card.lang.toUpperCase()} · ${accent.name}
+                </span>
+                ${card.level ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md font-mono text-[10px] font-bold bg-[#F3F4F6] text-[#4B5563]">${escapeHtml(card.level)}</span>` : ''}
+                <span class="font-mono text-[11px] font-medium text-[#9CA3AF]">${escapeHtml(card.fromLang || 'EN')} → ${card.lang.toUpperCase()}</span>
+              </div>
+              <div class="flex items-center gap-1">
+                ${card.hint ? `<button type="button" onclick="toggleHint()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827] transition-colors">${state.showHint ? 'Hide hint' : 'Hint'}</button>` : ''}
+                <button type="button" onclick="toggleAnswer()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827] transition-colors">${state.showAnswer ? 'Hide answer' : 'Reveal'}</button>
+              </div>
+            </div>
+            <h2 class="text-2xl sm:text-[28px] font-bold tracking-tight text-[#111827] leading-[1.3]">
+              ${escapeHtml(card.prompt)}
+            </h2>
+            ${state.showHint && card.hint ? `<p class="mt-3 px-4 py-2.5 rounded-xl bg-[#F8F9FB] border border-[#E5E7EB] font-mono text-xs text-[#4B5563]">${escapeHtml(card.hint)}</p>` : ''}
+            ${state.showAnswer ? `<p class="mt-2 px-4 py-2.5 rounded-xl text-sm font-semibold border" style="background:${accent.bg}; color:${accent.text}; border-color:${accent.border}">${escapeHtml(card.target)}</p>` : ''}
+            <div class="mt-6">
+              <textarea id="answer-input" rows="2" onkeydown="handleKeydown(event)"
+                placeholder="Type the ${accent.name} sentence…"
+                ${state.submission && state.submission.correct ? 'disabled' : ''}
+                class="answer-box w-full resize-none rounded-2xl bg-[#F8F9FB] border border-[#E5E7EB] px-4 py-3.5 text-base text-[#111827] disabled:opacity-70 transition-all"
+              >${escapeHtml(inputVal)}</textarea>
+              ${umlauts}
+            </div>
+            <div class="mt-5 flex justify-end">
+              <button type="button" onclick="checkAnswer()"
+                ${state.submission && state.submission.correct ? 'disabled' : ''}
+                class="px-7 py-3 rounded-xl text-sm font-bold text-white transition-all disabled:opacity-40 hover:brightness-110 active:scale-[0.98]"
+                style="background:${accent.hex}; box-shadow:0 4px 16px ${accent.hex}40;">
+                Check
+              </button>
+            </div>
+            ${feedback}
+          </div>
+        </article>`;
+
+      if (!state.submission) { const inp = document.getElementById('answer-input'); if (inp) inp.focus(); }
+      renderStatusOverview();
+    }
+
+    function renderStatusOverview() {
+      const container = document.getElementById('status-overview');
+      if (!container) return;
+
+      let pool = state.cards.slice();
+      if (state.directionFilter !== 'all') pool = pool.filter(c => getCardDirection(c) === state.directionFilter);
+      else if (state.languageFilter !== 'all') pool = pool.filter(c => c.lang === state.languageFilter);
+
+      const groups = Array.from({ length: 6 }, () => []);
+      for (const card of pool) {
+        const idx = Math.max(0, Math.min(5, Number(card.stage) || 0));
+        groups[idx].push(card);
+      }
+
+      const stageStyles = [
+        { bg: '#F8FAFC', text: '#475569', border: '#E2E8F0' },
+        { bg: '#FFFBEB', text: '#B45309', border: '#FDE68A' },
+        { bg: '#EEF2FF', text: '#4338CA', border: '#C7D2FE' },
+        { bg: '#F5F3FF', text: '#6D28D9', border: '#DDD6FE' },
+        { bg: '#ECFEFF', text: '#0E7490', border: '#A5F3FC' },
+        { bg: '#ECFDF5', text: '#047857', border: '#A7F3D0' }
+      ];
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          ${STAGE_LABELS.map((label, idx) => {
+            const items = groups[idx];
+            const st = stageStyles[idx];
+            const isSelected = state.stageFilter === idx;
+            const ringClass = isSelected ? 'ring-2 ring-slate-900 border-slate-900 shadow-md' : 'border-slate-200/70 hover:border-slate-300 hover:shadow-sm';
+            const statusHint = isSelected ? 'Filtering · Click to clear' : 'Click to practice';
+            const bodyHtml = items.length
+              ? `<div class="max-h-48 overflow-y-auto pretty-scroll divide-y divide-slate-100">
+                  ${items.map(card => {
+                    const acc = ACCENTS[card.lang] || ACCENTS.en;
+                    return `
+                      <button type="button" onclick="event.stopPropagation(); practiceSpecificCard('${escapeHtml(card.id)}')" class="w-full text-left px-3.5 py-2.5 hover:bg-slate-50 transition-colors">
+                        <div class="flex items-start justify-between gap-2">
+                          <p class="text-xs font-semibold text-slate-900 leading-snug">${escapeHtml(card.target)}</p>
+                          <span class="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded-full font-mono text-[9px] font-bold border" style="background:${acc.bg}; color:${acc.text}; border-color:${acc.border}">${escapeHtml(card.fromLang || 'EN')} → ${card.lang.toUpperCase()}</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">${escapeHtml(card.prompt)}</p>
+                      </button>`;
+                  }).join('')}
+                </div>`
+              : `<div class="px-3.5 py-4 text-xs text-slate-400">No sentences in this status.</div>`;
+
+            return `
+              <div role="button" tabindex="0" onclick="setStageFilter(${idx})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();setStageFilter(${idx});}" class="bg-white/90 border rounded-2xl overflow-hidden elev-sm cursor-pointer transition-all ${ringClass}">
+                <div class="px-3.5 py-2.5 border-b border-slate-200/70 bg-slate-50/70 flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold border" style="background:${st.bg}; color:${st.text}; border-color:${st.border}">${label}</span>
+                    <span class="font-mono text-[10px] ${isSelected ? 'text-slate-900 font-semibold' : 'text-slate-400'} truncate">${statusHint}</span>
+                  </div>
+                  <span class="font-mono text-[11px] font-semibold text-slate-500 shrink-0">${items.length}</span>
+                </div>
+                ${bodyHtml}
+              </div>`;
+          }).join('')}
+        </div>`;
+    }
+
+    function handleKeydown(e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        if (e.repeat || state.isSubmitting) return;
+        if (state.submission && state.submission.correct) nextCard();
+        else checkAnswer();
+      }
+    }
+
+    function insertChar(ch) {
+      const inp = document.getElementById('answer-input');
+      if (!inp || inp.disabled) return;
+      const s = inp.selectionStart;
+      const e = inp.selectionEnd;
+      inp.value = inp.value.slice(0, s) + ch + inp.value.slice(e);
+      inp.selectionStart = inp.selectionEnd = s + ch.length;
+      inp.focus();
+    }
+
+    function toggleHint() { state.showHint = !state.showHint; renderPractice(); }
+    function toggleAnswer() { state.showAnswer = !state.showAnswer; renderPractice(); }
+
+    function retryCard() {
+      state.submission = null;
+      renderPractice();
+    }
+
+    function nextCard() {
+      const queue = getQueue();
+      const idx = queue.findIndex(c => c.id === state.currentCardId);
+      const next = queue.length > 1 ? queue[(idx + 1) % queue.length] : queue[0];
+      state.currentCardId = next ? next.id : null;
+      state.submission = null;
+      state.showHint = false;
+      state.showAnswer = false;
+      renderPractice();
+    }
+
+    function checkAnswer() {
+      if (state.isSubmitting) return;
+      const inp = document.getElementById('answer-input');
+      if (!inp) return;
+      const userInput = inp.value.trim();
+      if (!userInput) { inp.focus(); return; }
+      const card = state.cards.find(c => c.id === state.currentCardId);
+      if (!card) return;
+
+      state.isSubmitting = true;
+      try {
+        const ok = normalizeText(userInput) === normalizeText(card.target);
+        const now = getVirtualNow();
+
+        if (ok) {
+          // Stage 0 -> 1 (+1d), 1 -> 2 (+7d), 2 -> 3 (+14d), 3 -> 4 (+30d), 4/5 -> 5 (Mastered, +30d)
+          const intervalDays = SRS_INTERVALS[Math.min(card.stage, SRS_INTERVALS.length - 1)];
+          card.stage = Math.min(card.stage + 1, 5);
+          const due = new Date(now);
+          due.setDate(due.getDate() + intervalDays);
+          card.dueAt = due.toISOString();
+          state.streak += 1;
+          state.reviewedToday += 1;
+          state.lastReviewDate = getTodayKey();
+          state.submission = { cardId: card.id, correct: true, input: userInput, stage: card.stage, days: intervalDays };
+        } else {
+          card.stage = 0;
+          card.dueAt = now.toISOString();
+          state.streak = 0;
+          state.submission = { cardId: card.id, correct: false, input: userInput, stage: 0, days: 0 };
+        }
+
+        saveState();
+        renderPractice();
+        if (ok) {
+          const accentHex = (ACCENTS[card.lang] || ACCENTS.en).hex;
+          requestAnimationFrame(() => flowerEngine.spawnFromCard(accentHex));
+        }
+      } finally {
+        state.isSubmitting = false;
+      }
+    }
+
+    // Library & Time Travel
+    function setLibraryLang(lang) {
+      state.libraryLang = lang;
+      document.querySelectorAll('.lib-lang-pill').forEach(btn => {
+        const active = btn.dataset.libLang === lang;
+        btn.className = active
+          ? 'lib-lang-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-[#111827] text-white'
+          : 'lib-lang-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-[#E5E7EB] text-[#6B7280]';
+      });
+      renderLibrary();
+    }
+
+    function formatDueLabel(card) {
+      const now = getVirtualNow();
+      const due = new Date(card.dueAt);
+      const diffDays = Math.ceil((due - now) / (1000 * 60 * 60 * 24));
+      if (due <= now) return '<span class="font-mono text-xs font-semibold text-rose-600">Due now</span>';
+      if (diffDays === 1) return '<span class="font-mono text-xs text-amber-700">in 1 day</span>';
+      return `<span class="font-mono text-xs text-[#6B7280]">in ${diffDays} days</span>`;
+    }
+
+    function renderLibrary() {
+      const statusFilter = document.getElementById('lib-status').value;
+      const dirSelect = document.getElementById('lib-dir');
+      const dirFilter = dirSelect ? dirSelect.value : 'all';
+      let rows = state.cards.slice();
+      if (state.libraryLang !== 'all') rows = rows.filter(c => c.lang === state.libraryLang);
+      if (dirFilter !== 'all') rows = rows.filter(c => getCardDirection(c) === dirFilter);
+      if (statusFilter === 'due') rows = rows.filter(isDue);
+      else if (statusFilter === 'scheduled') rows = rows.filter(c => !isDue(c) && c.stage < 5);
+      else if (statusFilter === 'mastered') rows = rows.filter(c => c.stage >= 5);
+
+      const tbody = document.getElementById('library-tbody');
+      const empty = document.getElementById('library-empty');
+      const moreDiv = document.getElementById('library-more');
+
+      if (!rows.length) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+        moreDiv.classList.add('hidden');
+        moreDiv.innerHTML = '';
+        return;
+      }
+      empty.classList.add('hidden');
+
+      const LIMIT = 200;
+      const total = rows.length;
+      const displayRows = state.libraryShowAll ? rows : rows.slice(0, LIMIT);
+      const truncated = total > displayRows.length;
+
+      tbody.innerHTML = displayRows.map(card => {
+        const acc = ACCENTS[card.lang] || ACCENTS.en;
+        const bars = Array.from({ length: 5 }, (_, i) =>
+          `<span class="inline-block w-3 h-1.5 rounded-full ${i < card.stage ? 'bg-emerald-500' : 'bg-[#E5E7EB]'}"></span>`
+        ).join('');
+        return `
+          <tr class="hover:bg-[#F8F9FB]">
+            <td class="py-3 px-4 align-top whitespace-nowrap">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full font-mono text-[10px] font-semibold border" style="background:${acc.bg}; color:${acc.text}; border-color:${acc.border}">${escapeHtml(card.fromLang || 'EN')} → ${card.lang.toUpperCase()}</span>
+            </td>
+            <td class="py-3 px-4">
+              <div class="font-medium text-[#111827]">${escapeHtml(card.target)}</div>
+              <div class="text-xs text-[#6B7280] mt-0.5">${escapeHtml(card.prompt)}</div>
+              <div class="flex items-center gap-1.5 mt-1">
+                <span class="inline-flex items-center px-1.5 py-0.5 rounded font-mono text-[9px] font-bold bg-slate-100 text-slate-600">${escapeHtml(card.level || 'B1')}</span>
+                <span class="font-mono text-[10px] text-slate-400">${escapeHtml(card.cat || '')}</span>
+              </div>
+            </td>
+            <td class="py-3 px-4 align-top whitespace-nowrap">
+              <div class="flex items-center gap-1 mb-1">${bars}</div>
+              <span class="font-mono text-[10px] text-[#6B7280]">${STAGE_LABELS[card.stage] || 'New'}</span>
+            </td>
+            <td class="py-3 px-4 align-top whitespace-nowrap">${formatDueLabel(card)}</td>
+            <td class="py-3 px-4 align-top text-right whitespace-nowrap space-x-1">
+              <button type="button" onclick="resetCardStage('${card.id}')" class="px-2 py-1 rounded-md text-xs text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827]">Reset</button>
+              <button type="button" onclick="deleteCard('${card.id}')" class="px-2 py-1 rounded-md text-xs text-rose-600 hover:bg-rose-50">Delete</button>
+            </td>
+          </tr>`;
+      }).join('');
+
+      if (truncated) {
+        moreDiv.classList.remove('hidden');
+        moreDiv.innerHTML = `
+          <div class="px-4 py-3.5 border-t border-slate-200/70 bg-slate-50/50 text-center text-xs text-slate-500">
+            Showing <strong class="text-slate-900">${displayRows.length}</strong> of <strong class="text-slate-900">${total}</strong> cards.
+            <button type="button" onclick="toggleLibraryShowAll()" class="ml-2 font-semibold text-slate-900 underline hover:text-slate-700">Show all</button>
+          </div>`;
+      } else {
+        moreDiv.classList.add('hidden');
+        moreDiv.innerHTML = '';
+      }
+    }
+
+    function toggleLibraryShowAll() {
+      state.libraryShowAll = !state.libraryShowAll;
+      renderLibrary();
+    }
+
+    function exportLibraryJson() {
+      try {
+        const payload = JSON.stringify({
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          simulatedDays: state.simulatedDays,
+          reviewedToday: state.reviewedToday,
+          streak: state.streak,
+          cards: state.cards
+        }, null, 2);
+        const blob = new Blob([payload], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `linguacycle-pairs-${getTodayKey()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast(`Exported ${state.cards.length} cards`);
+      } catch {
+        showToast('Could not export JSON');
+      }
+    }
+
+    function triggerImportJson() {
+      const inp = document.getElementById('import-json-input');
+      if (inp) {
+        inp.value = '';
+        inp.click();
+      }
+    }
+
+    function handleImportJson(e) {
+      const file = e.target && e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || '{}'));
+          const rawCards = Array.isArray(parsed) ? parsed : parsed.cards;
+          const imported = sanitizeCards(rawCards);
+          if (!imported.length) {
+            showToast('No valid cards found in JSON');
+            return;
+          }
+          const byId = new Map(state.cards.map(c => [c.id, c]));
+          for (const card of imported) {
+            byId.set(card.id, card);
+          }
+          state.cards = Array.from(byId.values());
+          if (parsed && typeof parsed === 'object' && Number.isFinite(Number(parsed.simulatedDays))) {
+            state.simulatedDays = Math.max(0, Math.floor(Number(parsed.simulatedDays)));
+          }
+          saveState();
+          renderLibrary();
+          updateFilterPills();
+          showToast(`Imported ${imported.length} cards`);
+        } catch {
+          showToast('Invalid JSON file');
+        }
+      };
+      reader.onerror = () => showToast('Failed to read file');
+      reader.readAsText(file);
+    }
+
+    function advanceDays(days) {
+      state.simulatedDays += days;
+      saveState();
+      renderLibrary();
+      updateFilterPills();
+      showToast(`Time travel: +${days}d (${getTodayKey()})`);
+    }
+
+    function resetTimeTravel() {
+      state.simulatedDays = 0;
+      saveState();
+      if (state.currentView === 'library') renderLibrary();
+      renderPractice();
+      showToast('Clock reset to today');
+    }
+
+    function resetCardStage(id) {
+      const card = state.cards.find(c => c.id === id);
+      if (!card) return;
+      card.stage = 0;
+      card.dueAt = getVirtualNow().toISOString();
+      saveState();
+      renderLibrary();
+      showToast('Card reset to Stage 0');
+    }
+
+    function deleteCard(id) {
+      state.cards = state.cards.filter(c => c.id !== id);
+      if (state.currentCardId === id) state.currentCardId = null;
+      saveState();
+      renderLibrary();
+      showToast('Card removed');
+    }
+
+    // Modals & AI Generation
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    function handleAddCard(e) {
+      e.preventDefault();
+      const fromLang = document.getElementById('add-from-lang').value;
+      const lang = document.getElementById('add-target-lang').value;
+      const prompt = document.getElementById('add-prompt').value.trim();
+      const target = document.getElementById('add-target').value.trim();
+      const hint = document.getElementById('add-hint').value.trim();
+      if (!prompt || !target) return;
+
+      const newCard = {
+        id: `${fromLang.toLowerCase()}-${lang}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        lang,
+        fromLang,
+        prompt,
+        target,
+        hint,
+        stage: 0,
+        dueAt: getVirtualNow().toISOString()
+      };
+      state.cards.unshift(newCard);
+      saveState();
+      e.target.reset();
+      closeModal('add-modal');
+      state.currentCardId = newCard.id;
+      state.submission = null;
+      renderPractice();
+      showToast('Sentence added to queue');
+    }
+
+    async function generateAiCards() {
+      const apiKeyInput = document.getElementById('ai-api-key');
+      const apiKey = apiKeyInput ? apiKeyInput.value.trim() : '';
+      const langChoice = document.getElementById('ai-lang').value;
+      const topic = document.getElementById('ai-topic').value.trim() || 'daily life';
+      const count = Number(document.getElementById('ai-count').value) || 3;
+      const btn = document.getElementById('ai-generate-btn');
+
+      try {
+        if (apiKey) localStorage.setItem(GEMINI_KEY_STORAGE, apiKey);
+      } catch {}
+
+      btn.disabled = true;
+      btn.textContent = 'Generating…';
+
+      let generated = [];
+      if (apiKey) {
+        try {
+          const pairInstruction = langChoice.includes('-')
+            ? `translation direction ${langChoice.toUpperCase()} (fromLang="${langChoice.split('-')[0].toUpperCase()}", lang="${langChoice.split('-')[1]}")`
+            : `target language "${langChoice === 'all' ? 'mixed ru, de, en' : langChoice}"`;
+          const promptText = `Generate ${count} B1/B2 language-learning sentences about "${topic}" for ${pairInstruction}. Return ONLY a JSON array of objects with keys: lang ("ru"|"de"|"en"), fromLang ("EN"|"RU"|"DE"), prompt, target, hint.`;
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(apiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: promptText }] }],
+              generationConfig: { responseMimeType: 'application/json' }
+            })
+          });
+          if (!res.ok) throw new Error('Gemini request failed');
+          const data = await res.json();
+          const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+          const parsed = JSON.parse(rawText);
+          if (Array.isArray(parsed) && parsed.length) {
+            const [forcedFrom, forcedTo] = langChoice.includes('-') ? langChoice.split('-') : [null, null];
+            generated = parsed.slice(0, count).map((item, idx) => ({
+              lang: forcedTo || (['ru', 'de', 'en'].includes(item.lang) ? item.lang : (langChoice === 'all' ? ['ru', 'de', 'en'][idx % 3] : langChoice)),
+              fromLang: forcedFrom ? forcedFrom.toUpperCase() : (item.fromLang || 'EN'),
+              prompt: String(item.prompt || '').trim(),
+              target: String(item.target || '').trim(),
+              hint: String(item.hint || '').trim()
+            })).filter(c => c.prompt && c.target);
+          }
+        } catch {
+          generated = [];
+        }
+      }
+
+      if (!generated.length) {
+        const pool = langChoice === 'all'
+          ? OFFLINE_FALLBACK
+          : langChoice.includes('-')
+            ? OFFLINE_FALLBACK.filter(c => `${c.fromLang.toLowerCase()}-${c.lang}` === langChoice)
+            : OFFLINE_FALLBACK.filter(c => c.lang === langChoice);
+        const sourcePool = pool.length ? pool : OFFLINE_FALLBACK;
+        for (let i = 0; i < count; i++) {
+          const item = sourcePool[i % sourcePool.length];
+          generated.push({ ...item });
+        }
+        showToast(apiKey ? 'Used offline B1/B2 fallback pool' : 'Added from offline B1/B2 pool');
+      } else {
+        showToast(`Generated ${generated.length} AI sentences`);
+      }
+
+      const nowIso = getVirtualNow().toISOString();
+      const newCards = generated.map((item, i) => ({
+        id: `ai-${item.fromLang || 'en'}-${item.lang}-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+        lang: item.lang,
+        fromLang: item.fromLang || 'EN',
+        prompt: item.prompt,
+        target: item.target,
+        hint: item.hint || '',
+        stage: 0,
+        dueAt: nowIso
+      }));
+
+      state.cards.unshift(...newCards);
+      saveState();
+      closeModal('ai-modal');
+      btn.disabled = false;
+      btn.textContent = 'Generate';
+      state.currentCardId = newCards[0].id;
+      state.submission = null;
+      renderPractice();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-text').textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._t);
+      window._t = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function escapeHtml(s) {
+      return String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    ['add-modal', 'ai-modal'].forEach(id => {
+      document.getElementById(id).addEventListener('click', e => {
+        if (e.target.id === id) closeModal(id);
+      });
+    });
+
+    loadState();
+    syncFlowerToggle();
+    renderPractice();
+  </script>
+</body>
+</html>
