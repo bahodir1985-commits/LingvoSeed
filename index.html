@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LinguaCycle — Minimalist SRS Trainer (RU / DE / EN)</title>
+  <title>LingvoSeed — Minimalist SRS Trainer (RU / DE / EN)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -73,7 +73,7 @@
       <button type="button" onclick="switchView('practice')" class="flex items-center gap-2.5 text-left shrink-0">
         <span class="w-8 h-8 rounded-xl bg-[#111827] text-white flex items-center justify-center font-semibold text-sm">L</span>
         <span class="flex flex-col items-start leading-tight">
-          <span class="font-semibold text-[15px] tracking-tight text-[#111827]">LinguaCycle</span>
+          <span class="font-semibold text-[15px] tracking-tight text-[#111827]">LingvoSeed</span>
           <span class="mt-1 flex flex-wrap items-center gap-x-2 text-[10px] sm:text-[11px] font-normal text-[#64748B]">
             <span>Email:</span><a href="mailto:bahodir1985@gmail.com" onclick="event.stopPropagation()" class="hover:text-[#111827] underline-offset-2 hover:underline">bahodir1985@gmail.com</a>
             <span aria-hidden="true">·</span>
@@ -365,10 +365,10 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'linguacycle_pairs_v1';
-    const LEGACY_STORAGE_KEYS = ['linguacycle_minimal_v1', 'linguacycle_state_v1'];
-    const FLOWER_PREF_KEY = 'linguacycle_flowers_enabled_v1';
-    const GEMINI_KEY_STORAGE = 'linguacycle_gemini_key_v1';
+    const STORAGE_KEY = 'LingvoSeed_pairs_v1';
+    const LEGACY_STORAGE_KEYS = ['LingvoSeed_minimal_v1', 'LingvoSeed_state_v1'];
+    const FLOWER_PREF_KEY = 'LingvoSeed_flowers_enabled_v1';
+    const GEMINI_KEY_STORAGE = 'LingvoSeed_gemini_key_v1';
     const SRS_INTERVALS = [1, 7, 14, 30, 30];
     const STAGE_LABELS = ['New', '1d', '7d', '14d', '30d', 'Mastered'];
     const VALID_DIRS = ['de-en', 'de-ru', 'en-de', 'ru-de', 'en-ru', 'ru-en'];
@@ -819,7 +819,7 @@
         if (raw) parsed = JSON.parse(raw);
         // Migrate progress from the standalone B1/B2 version (2.html) when present.
         if (!parsed || !Array.isArray(parsed.cards) || !parsed.cards.length) {
-          const b1b2Raw = localStorage.getItem('linguacycle_b1b2_v1');
+          const b1b2Raw = localStorage.getItem('LingvoSeed_b1b2_v1');
           if (b1b2Raw) parsed = JSON.parse(b1b2Raw);
         }
         if (!parsed || !Array.isArray(parsed.cards) || !parsed.cards.length) {
@@ -1680,7 +1680,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `linguacycle-pairs-${getTodayKey()}.json`;
+        a.download = `LingvoSeed-pairs-${getTodayKey()}.json`;
         document.body.appendChild(a);
         a.click();
         a.remove();
