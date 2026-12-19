@@ -68,11 +68,18 @@
 
   <!-- Minimal Single-Row Top Bar -->
   <header class="sticky top-0 z-30 bg-[#F8F9FB]/90 backdrop-blur-md border-b border-[#E5E7EB]">
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 min-h-16 py-2 flex items-center justify-between gap-3">
       <!-- Wordmark -->
       <button type="button" onclick="switchView('practice')" class="flex items-center gap-2.5 text-left shrink-0">
         <span class="w-8 h-8 rounded-xl bg-[#111827] text-white flex items-center justify-center font-semibold text-sm">L</span>
-        <span class="font-semibold text-[15px] tracking-tight text-[#111827]">LinguaCycle</span>
+        <span class="flex flex-col items-start leading-tight">
+          <span class="font-semibold text-[15px] tracking-tight text-[#111827]">LinguaCycle</span>
+          <span class="mt-1 flex flex-wrap items-center gap-x-2 text-[10px] sm:text-[11px] font-normal text-[#64748B]">
+            <span>Email:</span><a href="mailto:bahodir1985@gmail.com" onclick="event.stopPropagation()" class="hover:text-[#111827] underline-offset-2 hover:underline">bahodir1985@gmail.com</a>
+            <span aria-hidden="true">·</span>
+            <span>Telegram:</span><a href="https://t.me/bakhodir1985" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="hover:text-[#111827] underline-offset-2 hover:underline">@bakhodir1985</a>
+          </span>
+        </span>
       </button>
 
       <!-- Centered Practice / Library Toggle -->
@@ -179,7 +186,7 @@
           <span>Visitors: <strong id="stat-visitors" class="font-mono text-slate-900">—</strong></span>
         </div>
         <span class="font-mono text-[11px]">Enter: Check / Next · Shift+Enter: Newline</span>
-      </footer>
+</footer>
       <div id="status-overview" class="mt-8"></div>
     </section>
 
@@ -1901,9 +1908,50 @@
       });
     });
 
+    // Supabase visitor counter: configure these two values for your project.
+    // Use the Project URL and the publishable (anon) key from Supabase -> Settings -> API.
+    const VISITOR_FUNCTION_URL = 'https://xqswsfsmzkjttyieidpn.supabase.co/functions/v1/bright-action';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_6rFgoDWl8wVncjNkDbyUTw_dqpzUVbK';
+
+    async function loadVisitorCount() {
+      const visitorEl = document.getElementById('stat-visitors');
+      if (!visitorEl) return;
+
+      try {
+        const response = await fetch(VISITOR_FUNCTION_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': SUPABASE_PUBLISHABLE_KEY
+          },
+          body: JSON.stringify({})
+        });
+
+        const payload = await response.json();
+        if (!response.ok || payload.error) {
+          throw new Error(payload.error || `HTTP ${response.status}`);
+        }
+
+        // Supports common response shapes from the Edge Function.
+        const total = typeof payload === 'number'
+          ? payload
+          : (payload.total_visits ?? payload.visitors ?? payload.count ?? payload.data);
+
+        if (total === undefined || total === null || Number.isNaN(Number(total))) {
+          throw new Error('Edge Function response did not contain the visitor total.');
+        }
+
+        visitorEl.textContent = Number(total).toLocaleString();
+      } catch (error) {
+        console.error('Visitor counter error:', error);
+        visitorEl.textContent = '—';
+      }
+    }
+
     loadState();
     syncFlowerToggle();
     renderPractice();
+    loadVisitorCount();
   </script>
 </body>
 </html>
